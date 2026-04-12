@@ -182,3 +182,94 @@ class Task {
       dueDate.hashCode;
   }
 }
+
+/// Represents a comment on a Kanban task.
+@immutable
+class TaskComment {
+  const TaskComment({
+    required this.id,
+    required this.taskId,
+    required this.userId,
+    required this.content,
+    required this.createdAt,
+    required this.userName,
+    required this.userAvatar,
+  });
+
+  final String id;
+  final String taskId;
+  final String userId;
+  final String content;
+  final DateTime createdAt;
+  final String userName;
+  final String userAvatar;
+
+  TaskComment copyWith({
+    String? id,
+    String? taskId,
+    String? userId,
+    String? content,
+    DateTime? createdAt,
+    String? userName,
+    String? userAvatar,
+  }) {
+    return TaskComment(
+      id: id ?? this.id,
+      taskId: taskId ?? this.taskId,
+      userId: userId ?? this.userId,
+      content: content ?? this.content,
+      createdAt: createdAt ?? this.createdAt,
+      userName: userName ?? this.userName,
+      userAvatar: userAvatar ?? this.userAvatar,
+    );
+  }
+
+  Map<String, dynamic> toMap() {
+    return {
+      'id': id,
+      'task_id': taskId,
+      'user_id': userId,
+      'content': content,
+      'created_at': createdAt.toIso8601String(),
+      'user_name': userName,
+      'user_avatar': userAvatar,
+    };
+  }
+
+  factory TaskComment.fromMap(Map<String, dynamic> map) {
+    return TaskComment(
+      id: map['id'] as String,
+      taskId: map['task_id'] as String,
+      userId: map['user_id'] as String? ?? '00000000-0000-0000-0000-000000000000',
+      content: map['content'] as String,
+      createdAt: DateTime.parse(map['created_at'] as String),
+      userName: map['user_name'] as String,
+      userAvatar: map['user_avatar'] as String,
+    );
+  }
+
+  @override
+  bool operator ==(covariant TaskComment other) {
+    if (identical(this, other)) return true;
+  
+    return 
+      other.id == id &&
+      other.taskId == taskId &&
+      other.userId == userId &&
+      other.content == content &&
+      other.createdAt == createdAt &&
+      other.userName == userName &&
+      other.userAvatar == userAvatar;
+  }
+
+  @override
+  int get hashCode {
+    return id.hashCode ^
+      taskId.hashCode ^
+      userId.hashCode ^
+      content.hashCode ^
+      createdAt.hashCode ^
+      userName.hashCode ^
+      userAvatar.hashCode;
+  }
+}

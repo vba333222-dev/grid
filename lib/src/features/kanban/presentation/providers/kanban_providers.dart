@@ -62,45 +62,52 @@ class KanbanBoardNotifier extends Notifier<KanbanBoardState> {
 
   Future<void> _initBoard() async {
     final localDb = ref.read(taskLocalDataSourceProvider);
-    
-    // Attempt to load from SQLite.
-    var p = await localDb.getProject(_defaultProjectId);
+    final remoteDb = ref.read(taskRemoteDataSourceProvider);
 
-    if (p == null) {
-      // Seed dummy data if exactly nothing exists for 'proj_default'.
-      await _seedDummyData(localDb);
-    }
-
-    final columns = await localDb.getColumns(_defaultProjectId);
-    final tasks = await localDb.getTasks();
+    // 1. Initial quick load from local SQLite
+    var columns = await localDb.getColumns(_defaultProjectId);
+    var tasks = await localDb.getTasks();
 
     state = state.copyWith(
-      isLoading: false,
+      isLoading: true, // we wait for remote sync
       columns: columns,
       tasks: tasks,
     );
 
-    // TODO: In a production setting, this is where we'd fetch from remote and sync down.
-    // _syncFromRemote(columns.map((e) => e.id).toList());
-  }
+    // 2. Fetch from Remote DB (Supabase) and sync
+    try {
+      final remoteColumnsResult = await remoteDb.fetchColumns(_defaultProjectId);
+      if (remoteColumnsResult is Success<List<BoardColumn>>) {
+        final remoteCols = remoteColumnsResult.value;
+        if (remoteCols.isNotEmpty) {
+           await localDb.upsertColumns(remoteCols);
+           columns = remoteCols;
+        }
+      }
 
-  Future<void> _seedDummyData(TaskLocalDataSource localDb) async {
-    await localDb.upsertProject(const Project(id: _defaultProjectId, title: 'Grid Core Project'));
-
-    final cols = [
-      const BoardColumn(id: 'col_1', title: 'To Do', order: 0, projectId: _defaultProjectId),
-      const BoardColumn(id: 'col_2', title: 'In Progress', order: 1, projectId: _defaultProjectId),
-      const BoardColumn(id: 'col_3', title: 'Review', order: 2, projectId: _defaultProjectId),
-      const BoardColumn(id: 'col_4', title: 'Done', order: 3, projectId: _defaultProjectId),
-    ];
-    await localDb.upsertColumns(cols);
-
-    final tasks = [
-      const Task(id: 'task_1', title: 'Setup Site Foundation', columnId: 'col_1', description: 'Clear the land and setup boundary walls.'),
-      const Task(id: 'task_2', title: 'Inspect Safety Gear', columnId: 'col_2', assignee: 'John Doe', attachmentCount: 2),
-      const Task(id: 'task_3', title: 'Structural Audit', columnId: 'col_4', assignee: 'Jane Smith', attachmentCount: 1),
-    ];
-    await localDb.upsertTasks(tasks);
+      final colIds = columns.map((e) => e.id).toList();
+      if (colIds.isNotEmpty) {
+        final remoteTasksResult = await remoteDb.fetchTasksForColumns(colIds);
+        if (remoteTasksResult is Success<List<Task>>) {
+          final remoteTasks = remoteTasksResult.value;
+          if (remoteTasks.isNotEmpty) {
+             await localDb.upsertTasks(remoteTasks);
+             tasks = remoteTasks;
+          }
+        }
+      }
+      
+      state = state.copyWith(
+        isLoading: false,
+        columns: columns,
+        tasks: tasks,
+      );
+    } catch (e) {
+      state = state.copyWith(
+        isLoading: false,
+        error: 'Offline mode: Unable to sync with remote Supabase servers.',
+      );
+    }
   }
 
   /// Optimistically update task column inside state, update SQLite, and dispatch sync.
