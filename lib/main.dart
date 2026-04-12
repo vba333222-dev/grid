@@ -33,7 +33,9 @@ class GridApp extends ConsumerWidget {
     return MaterialApp.router(
       title: 'Grid',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.darkTheme,
+      theme: AppTheme.lightTheme,
+      darkTheme: AppTheme.darkTheme,
+      themeMode: ThemeMode.system,
       routerConfig: router,
     );
   }

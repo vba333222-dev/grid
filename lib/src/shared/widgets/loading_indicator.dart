@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'package:grid_app/src/core/theme/app_theme.dart';
-
-/// Reusable loading indicator widget matching the Grid design system.
+/// Reusable loading indicator widget matching the corporate design system.
 class GridLoadingIndicator extends StatelessWidget {
   const GridLoadingIndicator({super.key, this.size = 24, this.strokeWidth = 2});
 
@@ -16,7 +14,7 @@ class GridLoadingIndicator extends StatelessWidget {
       height: size,
       child: CircularProgressIndicator(
         strokeWidth: strokeWidth,
-        color: AppTheme.primary,
+        color: Theme.of(context).colorScheme.primary,
       ),
     );
   }
