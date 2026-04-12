@@ -12,7 +12,9 @@ import 'package:grid_app/src/features/field_camera/presentation/screens/media_pr
 /// holds a single circular white capture button. On capture success,
 /// navigates to the preview screen and handles retake/save flow.
 class FieldCameraScreen extends ConsumerStatefulWidget {
-  const FieldCameraScreen({super.key});
+  const FieldCameraScreen({super.key, this.taskId});
+
+  final String? taskId;
 
   @override
   ConsumerState<FieldCameraScreen> createState() => _FieldCameraScreenState();
@@ -55,15 +57,17 @@ class _FieldCameraScreenState extends ConsumerState<FieldCameraScreen> {
             ref.read(captureProvider.notifier).reset();
             ref.read(cameraControllerProvider.notifier).reinitialize();
           } else if (action == 'save') {
-            // Saved successfully — go back to dashboard.
+            // Saved to offline queue — go back to dashboard.
             if (context.mounted) {
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
                   content: const Row(
                     children: [
-                      Icon(Icons.check_circle_outline, color: Colors.white, size: 18),
+                      Icon(Icons.cloud_upload_outlined, color: Colors.white, size: 18),
                       SizedBox(width: 12),
-                      Text('Photo saved successfully'),
+                      Expanded(
+                        child: Text('Saved to queue — will upload when online'),
+                      ),
                     ],
                   ),
                   backgroundColor: theme.colorScheme.primary,
@@ -251,7 +255,7 @@ class _FieldCameraScreenState extends ConsumerState<FieldCameraScreen> {
 
     return GestureDetector(
       onTap: canCapture && controller != null
-          ? () => ref.read(captureProvider.notifier).capture(controller)
+          ? () => ref.read(captureProvider.notifier).capture(controller, widget.taskId)
           : null,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 150),

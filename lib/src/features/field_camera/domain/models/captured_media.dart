@@ -5,6 +5,7 @@ class CapturedMedia {
     required this.latitude,
     required this.longitude,
     required this.timestamp,
+    this.taskId,
     this.watermarkedPath,
   });
 
@@ -20,6 +21,9 @@ class CapturedMedia {
   /// UTC timestamp of the capture moment.
   final DateTime timestamp;
 
+  /// Optional Task ID if this photo is linked to a task.
+  final String? taskId;
+
   /// Path to the watermarked version (populated after processing).
   final String? watermarkedPath;
 
@@ -29,6 +33,7 @@ class CapturedMedia {
     double? longitude,
     DateTime? timestamp,
     String? watermarkedPath,
+    String? taskId,
   }) {
     return CapturedMedia(
       filePath: filePath ?? this.filePath,
@@ -36,6 +41,7 @@ class CapturedMedia {
       longitude: longitude ?? this.longitude,
       timestamp: timestamp ?? this.timestamp,
       watermarkedPath: watermarkedPath ?? this.watermarkedPath,
+      taskId: taskId ?? this.taskId,
     );
   }
 }

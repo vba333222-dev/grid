@@ -126,7 +126,7 @@ class CaptureNotifier extends Notifier<CaptureState> {
   CaptureState build() => const CaptureIdle();
 
   /// Take a photo, fetch GPS, apply watermark, and emit the result.
-  Future<void> capture(CameraController controller) async {
+  Future<void> capture(CameraController controller, [String? taskId]) async {
     state = const CaptureProcessing();
 
     try {
@@ -168,6 +168,7 @@ class CaptureNotifier extends Notifier<CaptureState> {
           longitude: lon,
           timestamp: now,
           watermarkedPath: watermarkedPath,
+          taskId: taskId,
         ),
       );
     } catch (e) {

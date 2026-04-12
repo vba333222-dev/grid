@@ -51,7 +51,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/camera',
         name: 'camera',
-        builder: (context, state) => const FieldCameraScreen(),
+        builder: (context, state) {
+          final taskId = state.extra as String?;
+          return FieldCameraScreen(taskId: taskId);
+        },
       ),
     ],
     errorBuilder: (context, state) => Scaffold(

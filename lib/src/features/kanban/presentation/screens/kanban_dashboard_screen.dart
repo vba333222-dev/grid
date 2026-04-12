@@ -4,10 +4,10 @@ import 'package:go_router/go_router.dart';
 
 import 'package:grid_app/src/features/auth/domain/models/app_auth_state.dart';
 import 'package:grid_app/src/features/auth/presentation/providers/auth_provider.dart';
+import 'package:grid_app/src/features/kanban/presentation/providers/kanban_providers.dart';
+import 'package:grid_app/src/features/kanban/presentation/widgets/board_column_widget.dart';
 
-/// Kanban Dashboard screen with navigation to the Field Camera.
-///
-/// Clean corporate layout using standard material components.
+/// Kanban Dashboard screen representing a project board.
 class KanbanDashboardScreen extends ConsumerWidget {
   const KanbanDashboardScreen({super.key});
 
@@ -19,7 +19,21 @@ class KanbanDashboardScreen extends ConsumerWidget {
       _ => '—',
     };
 
+    final kanbanState = ref.watch(kanbanBoardProvider);
     final theme = Theme.of(context);
+
+    // Listen for Sync errors from optimistic UI updates
+    ref.listen(kanbanBoardProvider.select((s) => s.error), (prev, next) {
+      if (next != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(next),
+            backgroundColor: theme.colorScheme.error,
+          ),
+        );
+        ref.read(kanbanBoardProvider.notifier).clearError();
+      }
+    });
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
@@ -28,7 +42,7 @@ class KanbanDashboardScreen extends ConsumerWidget {
           children: [
             Icon(Icons.grid_view_rounded, color: theme.colorScheme.primary),
             const SizedBox(width: 12),
-            const Text('Grid'),
+            const Text('Grid Kanban'),
           ],
         ),
         actions: [
@@ -57,39 +71,37 @@ class KanbanDashboardScreen extends ConsumerWidget {
         foregroundColor: Colors.white,
         elevation: 2,
       ),
-      body: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.surface,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: theme.dividerColor),
-              ),
-              child: Icon(
-                Icons.task_alt_rounded,
-                size: 64,
-                color: theme.colorScheme.primary.withAlpha(150),
-              ),
-            ),
-            const SizedBox(height: 24),
-            Text(
-              'Kanban Dashboard',
-              style: theme.textTheme.headlineMedium?.copyWith(
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Phase 2 — Board implementation coming soon.',
-              style: theme.textTheme.bodyLarge?.copyWith(
-                color: theme.textTheme.bodyMedium?.color,
-              ),
-            ),
-          ],
+      body: kanbanState.isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : _buildBoard(context, kanbanState),
+    );
+  }
+
+  Widget _buildBoard(BuildContext context, KanbanBoardState state) {
+    if (state.columns.isEmpty) {
+      return Center(
+        child: Text(
+          'No columns configured for this project.',
+          style: Theme.of(context).textTheme.bodyLarge,
         ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.all(16.0),
+      child: ListView.builder(
+        scrollDirection: Axis.horizontal,
+        itemCount: state.columns.length,
+        itemBuilder: (context, index) {
+          final column = state.columns[index];
+          // Filter tasks belonging exactly to this column
+          final columnTasks = state.tasks.where((t) => t.columnId == column.id).toList();
+
+          return BoardColumnWidget(
+            column: column,
+            tasks: columnTasks,
+          );
+        },
       ),
     );
   }
