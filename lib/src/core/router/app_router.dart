@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:grid_app/src/features/auth/domain/models/app_auth_state.dart';
 import 'package:grid_app/src/features/auth/presentation/providers/auth_provider.dart';
 import 'package:grid_app/src/features/auth/presentation/screens/login_screen.dart';
+import 'package:grid_app/src/features/field_camera/presentation/screens/field_camera_screen.dart';
 import 'package:grid_app/src/features/kanban/presentation/screens/kanban_dashboard_screen.dart';
 
 /// GoRouter configuration provider.
@@ -46,6 +47,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/dashboard',
         name: 'dashboard',
         builder: (context, state) => const KanbanDashboardScreen(),
+      ),
+      GoRoute(
+        path: '/camera',
+        name: 'camera',
+        builder: (context, state) => const FieldCameraScreen(),
       ),
     ],
     errorBuilder: (context, state) => Scaffold(

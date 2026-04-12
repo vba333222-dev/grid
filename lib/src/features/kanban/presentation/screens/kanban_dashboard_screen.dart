@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import 'package:grid_app/src/features/auth/domain/models/app_auth_state.dart';
 import 'package:grid_app/src/features/auth/presentation/providers/auth_provider.dart';
 
-/// Kanban Dashboard placeholder screen.
+/// Kanban Dashboard screen with navigation to the Field Camera.
 ///
 /// Clean corporate layout using standard material components.
 class KanbanDashboardScreen extends ConsumerWidget {
@@ -47,6 +48,14 @@ class KanbanDashboardScreen extends ConsumerWidget {
           ),
           const SizedBox(width: 8),
         ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => context.pushNamed('camera'),
+        icon: const Icon(Icons.camera_alt_rounded),
+        label: const Text('Field Camera'),
+        backgroundColor: theme.colorScheme.primary,
+        foregroundColor: Colors.white,
+        elevation: 2,
       ),
       body: Center(
         child: Column(
