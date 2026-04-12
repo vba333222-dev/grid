@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:grid_app/src/features/kanban/domain/models/kanban_models.dart';
+import 'package:grid_app/src/core/constants/app_icons.dart';
+import 'package:grid_app/src/shared/widgets/grid_icon.dart';
 
 /// Represents a single task in the Kanban board.
 class TaskCardWidget extends StatelessWidget {
@@ -66,7 +68,7 @@ class TaskCardWidget extends StatelessWidget {
                   // we might pass it via extra object.
                   context.push('/camera', extra: task.id);
                 },
-                icon: const Icon(Icons.camera_alt_outlined, size: 14),
+                icon: const GridIcon(iconPath: AppIcons.camera, size: 14),
                 label: const Text('Add Field Report', style: TextStyle(fontSize: 11)),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: theme.colorScheme.primary,
@@ -83,7 +85,7 @@ class TaskCardWidget extends StatelessWidget {
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.photo_library_outlined, size: 14, color: Colors.black54),
+                    const GridIcon(iconPath: AppIcons.folder, size: 14, color: Colors.black54),
                     const SizedBox(width: 4),
                     Text(
                       '\${task.attachmentCount}',

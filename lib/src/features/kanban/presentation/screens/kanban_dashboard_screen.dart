@@ -6,6 +6,9 @@ import 'package:grid_app/src/features/auth/domain/models/app_auth_state.dart';
 import 'package:grid_app/src/features/auth/presentation/providers/auth_provider.dart';
 import 'package:grid_app/src/features/kanban/presentation/providers/kanban_providers.dart';
 import 'package:grid_app/src/features/kanban/presentation/widgets/board_column_widget.dart';
+import 'package:grid_app/src/features/video_conference/presentation/providers/conference_providers.dart';
+import 'package:grid_app/src/core/constants/app_icons.dart';
+import 'package:grid_app/src/shared/widgets/grid_icon.dart';
 
 /// Kanban Dashboard screen representing a project board.
 class KanbanDashboardScreen extends ConsumerWidget {
@@ -40,12 +43,20 @@ class KanbanDashboardScreen extends ConsumerWidget {
       appBar: AppBar(
         title: Row(
           children: [
-            Icon(Icons.grid_view_rounded, color: theme.colorScheme.primary),
+            GridIcon(iconPath: AppIcons.projectIdea, color: theme.colorScheme.primary),
             const SizedBox(width: 12),
             const Text('Grid Kanban'),
           ],
         ),
         actions: [
+          IconButton(
+            icon: const GridIcon(iconPath: AppIcons.microphone),
+            tooltip: 'Team Meeting',
+            onPressed: () {
+              ref.read(roomNotifierProvider.notifier).joinRoom('grid-general-room');
+              context.pushNamed('video_call');
+            },
+          ),
           Center(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16.0),
@@ -65,7 +76,7 @@ class KanbanDashboardScreen extends ConsumerWidget {
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => context.pushNamed('camera'),
-        icon: const Icon(Icons.camera_alt_rounded),
+        icon: const GridIcon(iconPath: AppIcons.camera, color: Colors.white),
         label: const Text('Field Camera'),
         backgroundColor: theme.colorScheme.primary,
         foregroundColor: Colors.white,
@@ -105,4 +116,5 @@ class KanbanDashboardScreen extends ConsumerWidget {
       ),
     );
   }
+
 }
