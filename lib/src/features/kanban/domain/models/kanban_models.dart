@@ -94,6 +94,8 @@ class Task {
     required this.columnId,
     this.assignee,
     this.attachmentCount = 0,
+    this.startDate,
+    this.dueDate,
   });
 
   final String id;
@@ -102,6 +104,8 @@ class Task {
   final String columnId;
   final String? assignee;
   final int attachmentCount;
+  final DateTime? startDate;
+  final DateTime? dueDate;
 
   Task copyWith({
     String? id,
@@ -110,6 +114,8 @@ class Task {
     String? columnId,
     String? assignee,
     int? attachmentCount,
+    DateTime? startDate,
+    DateTime? dueDate,
   }) {
     return Task(
       id: id ?? this.id,
@@ -118,6 +124,8 @@ class Task {
       columnId: columnId ?? this.columnId,
       assignee: assignee ?? this.assignee,
       attachmentCount: attachmentCount ?? this.attachmentCount,
+      startDate: startDate ?? this.startDate,
+      dueDate: dueDate ?? this.dueDate,
     );
   }
 
@@ -129,6 +137,8 @@ class Task {
       'column_id': columnId,
       'assignee': assignee,
       'attachment_count': attachmentCount,
+      if (startDate != null) 'start_date': startDate!.toIso8601String(),
+      if (dueDate != null) 'due_date': dueDate!.toIso8601String(),
     };
   }
 
@@ -140,6 +150,8 @@ class Task {
       columnId: map['column_id'] as String? ?? map['columnId'] as String? ?? '',
       assignee: map['assignee'] as String?,
       attachmentCount: map['attachment_count'] as int? ?? map['attachmentCount'] as int? ?? 0,
+      startDate: map['start_date'] != null ? DateTime.tryParse(map['start_date'] as String) : null,
+      dueDate: map['due_date'] != null ? DateTime.tryParse(map['due_date'] as String) : null,
     );
   }
 
@@ -153,7 +165,9 @@ class Task {
       other.description == description &&
       other.columnId == columnId &&
       other.assignee == assignee &&
-      other.attachmentCount == attachmentCount;
+      other.attachmentCount == attachmentCount &&
+      other.startDate == startDate &&
+      other.dueDate == dueDate;
   }
 
   @override
@@ -163,6 +177,8 @@ class Task {
       description.hashCode ^
       columnId.hashCode ^
       assignee.hashCode ^
-      attachmentCount.hashCode;
+      attachmentCount.hashCode ^
+      startDate.hashCode ^
+      dueDate.hashCode;
   }
 }

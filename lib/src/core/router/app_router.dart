@@ -8,6 +8,10 @@ import 'package:grid_app/src/features/auth/presentation/screens/login_screen.dar
 import 'package:grid_app/src/features/auth/presentation/screens/splash_screen.dart';
 import 'package:grid_app/src/features/field_camera/presentation/screens/field_camera_screen.dart';
 import 'package:grid_app/src/features/kanban/presentation/screens/kanban_dashboard_screen.dart';
+import 'package:grid_app/src/features/dashboard/presentation/screens/main_shell_screen.dart';
+import 'package:grid_app/src/features/dashboard/presentation/screens/analytics_dashboard_screen.dart';
+import 'package:grid_app/src/features/map/presentation/screens/map_screen.dart';
+import 'package:grid_app/src/features/team_management/presentation/screens/settings_profile_screen.dart';
 import 'package:grid_app/src/features/video_conference/presentation/screens/video_call_screen.dart' as grid_vc;
 
 /// GoRouter configuration provider.
@@ -54,10 +58,48 @@ final routerProvider = Provider<GoRouter>((ref) {
         name: 'login',
         builder: (context, state) => const LoginScreen(),
       ),
-      GoRoute(
-        path: '/dashboard',
-        name: 'dashboard',
-        builder: (context, state) => const KanbanDashboardScreen(),
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, navigationShell) {
+          return MainShellScreen(navigationShell: navigationShell);
+        },
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/dashboard',
+                name: 'dashboard',
+                builder: (context, state) => const AnalyticsDashboardScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/kanban',
+                name: 'kanban',
+                builder: (context, state) => const KanbanDashboardScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/map',
+                name: 'map',
+                builder: (context, state) => const MapScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/settings',
+                name: 'settings',
+                builder: (context, state) => const SettingsProfileScreen(),
+              ),
+            ],
+          ),
+        ],
       ),
       GoRoute(
         path: '/camera',

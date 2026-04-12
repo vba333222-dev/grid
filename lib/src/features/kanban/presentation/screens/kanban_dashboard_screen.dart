@@ -9,13 +9,22 @@ import 'package:grid_app/src/features/kanban/presentation/widgets/board_column_w
 import 'package:grid_app/src/features/video_conference/presentation/providers/conference_providers.dart';
 import 'package:grid_app/src/core/constants/app_icons.dart';
 import 'package:grid_app/src/shared/widgets/grid_icon.dart';
+import 'package:grid_app/src/features/team_management/domain/models/app_user.dart';
+import 'package:grid_app/src/features/kanban/presentation/screens/timeline_view_screen.dart';
 
 /// Kanban Dashboard screen representing a project board.
-class KanbanDashboardScreen extends ConsumerWidget {
+class KanbanDashboardScreen extends ConsumerStatefulWidget {
   const KanbanDashboardScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<KanbanDashboardScreen> createState() => _KanbanDashboardScreenState();
+}
+
+class _KanbanDashboardScreenState extends ConsumerState<KanbanDashboardScreen> {
+  bool _isTimelineView = false;
+
+  @override
+  Widget build(BuildContext context) {
     final authState = ref.watch(authNotifierProvider);
     final userEmail = switch (authState) {
       Authenticated(:final email) => email ?? '—',
@@ -24,6 +33,9 @@ class KanbanDashboardScreen extends ConsumerWidget {
 
     final kanbanState = ref.watch(kanbanBoardProvider);
     final theme = Theme.of(context);
+    
+    // Mock user for RBAC validation context (Assuming Admin is viewing)
+    const currentUserRole = AppRole.admin;
 
     // Listen for Sync errors from optimistic UI updates
     ref.listen(kanbanBoardProvider.select((s) => s.error), (prev, next) {
@@ -49,6 +61,12 @@ class KanbanDashboardScreen extends ConsumerWidget {
           ],
         ),
         actions: [
+          if (currentUserRole == AppRole.admin || currentUserRole == AppRole.manager)
+            IconButton(
+              icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+              tooltip: 'Delete Project',
+              onPressed: () {}, // Action locked to Admin/Manager
+            ),
           IconButton(
             icon: const GridIcon(iconPath: AppIcons.microphone),
             tooltip: 'Team Meeting',
@@ -74,21 +92,88 @@ class KanbanDashboardScreen extends ConsumerWidget {
           const SizedBox(width: 8),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => context.pushNamed('camera'),
-        icon: const GridIcon(iconPath: AppIcons.camera, color: Colors.white),
-        label: const Text('Field Camera'),
-        backgroundColor: theme.colorScheme.primary,
-        foregroundColor: Colors.white,
-        elevation: 2,
+      floatingActionButton: Column(
+        mainAxisAlignment: MainAxisAlignment.end,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          if (currentUserRole == AppRole.admin || currentUserRole == AppRole.manager)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 16.0),
+              child: FloatingActionButton.extended(
+                heroTag: 'createTask',
+                onPressed: () {}, // Mock Create New Task action
+                icon: const Icon(Icons.add, color: Colors.white),
+                label: const Text('Create New Task'),
+                backgroundColor: theme.colorScheme.secondary,
+                foregroundColor: Colors.white,
+              ),
+            ),
+          FloatingActionButton.extended(
+            heroTag: 'camera',
+            onPressed: () => context.pushNamed('camera'),
+            icon: const GridIcon(iconPath: AppIcons.camera, color: Colors.white),
+            label: const Text('Field Camera'),
+            backgroundColor: theme.colorScheme.primary,
+            foregroundColor: Colors.white,
+            elevation: 2,
+          ),
+        ],
       ),
       body: kanbanState.isLoading
           ? const Center(child: CircularProgressIndicator())
-          : _buildBoard(context, kanbanState),
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: SegmentedButton<bool>(
+                          segments: const [
+                            ButtonSegment<bool>(
+                              value: false,
+                              label: Text('Board View'),
+                              icon: Icon(Icons.dashboard_outlined),
+                            ),
+                            ButtonSegment<bool>(
+                              value: true,
+                              label: Text('Timeline Gantt'),
+                              icon: Icon(Icons.timeline),
+                            ),
+                          ],
+                          selected: <bool>{_isTimelineView},
+                          onSelectionChanged: (Set<bool> newSelection) {
+                            setState(() {
+                              _isTimelineView = newSelection.first;
+                            });
+                          },
+                          style: ButtonStyle(
+                            backgroundColor: WidgetStateProperty.resolveWith<Color>(
+                             (Set<WidgetState> states) {
+                                if (states.contains(WidgetState.selected)) {
+                                  return theme.colorScheme.primary.withAlpha(25);
+                                }
+                                return Colors.transparent;
+                              },
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: _isTimelineView
+                      ? TimelineViewScreen(tasks: kanbanState.tasks)
+                      : _buildBoard(context, kanbanState, currentUserRole),
+                ),
+              ],
+            ),
     );
   }
 
-  Widget _buildBoard(BuildContext context, KanbanBoardState state) {
+  Widget _buildBoard(BuildContext context, KanbanBoardState state, AppRole currentUserRole) {
     if (state.columns.isEmpty) {
       return Center(
         child: Text(
@@ -106,7 +191,12 @@ class KanbanDashboardScreen extends ConsumerWidget {
         itemBuilder: (context, index) {
           final column = state.columns[index];
           // Filter tasks belonging exactly to this column
-          final columnTasks = state.tasks.where((t) => t.columnId == column.id).toList();
+          var columnTasks = state.tasks.where((t) => t.columnId == column.id).toList();
+
+          // Enforce FieldWorker assignment scoping logically
+          if (currentUserRole == AppRole.fieldWorker) {
+             // Example hook: columnTasks = columnTasks.where((t) => t.assigneeId == currentUserId).toList();
+          }
 
           return BoardColumnWidget(
             column: column,

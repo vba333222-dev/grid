@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:grid_app/src/core/error/result.dart';
 import 'package:grid_app/src/features/video_conference/data/services/livekit_service.dart';
+import 'package:grid_app/src/core/constants/app_constants.dart';
 
 // ─── Service Providers ────────────────────────────────────────
 
@@ -92,11 +93,9 @@ class RoomNotifier extends Notifier<ConferenceState> {
         // Connect to LiveKit securely. Since the edge function only provides the token, 
         // we specify our static LiveKit WS URL. 
         // Example fallback: 'wss://your-livekit-url.livekit.cloud'
-        const String liveKitUrl = String.fromEnvironment(
-          'LIVEKIT_URL', 
-          defaultValue: 'wss://grid-demo.livekit.cloud',
-        );
-
+        // Connect to LiveKit securely using centralized AppConstants.
+        const String liveKitUrl = AppConstants.liveKitUrl;
+        
         await connect(liveKitUrl, token);
       case Failure(:final error):
         state = state.copyWith(
