@@ -15,11 +15,11 @@ class VelocityChartWidget extends StatelessWidget {
         color: theme.colorScheme.surface,
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: theme.colorScheme.outlineVariant, width: 1),
-        boxShadow: const [
+        boxShadow: [
           BoxShadow(
-            color: Colors.black12,
+            color: theme.shadowColor,
             blurRadius: 4,
-            offset: Offset(0, 2),
+            offset: const Offset(0, 2),
           ),
         ],
       ),
@@ -30,7 +30,7 @@ class VelocityChartWidget extends StatelessWidget {
             'Tasks Completed (Last 7 Days)',
             style: theme.textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.w600,
-              color: Colors.black87,
+              color: theme.colorScheme.onSurface,
             ),
           ),
           const SizedBox(height: 24),
@@ -46,21 +46,21 @@ class VelocityChartWidget extends StatelessWidget {
                     sideTitles: SideTitles(
                       showTitles: true,
                       getTitlesWidget: (value, meta) {
-                        const style = TextStyle(
-                          color: Colors.black54,
+                        final style = TextStyle(
+                          color: theme.colorScheme.onSurfaceVariant,
                           fontWeight: FontWeight.w500,
                           fontSize: 12,
                         );
                         Widget text;
                         switch (value.toInt()) {
-                          case 0: text = const Text('Mon', style: style); break;
-                          case 1: text = const Text('Tue', style: style); break;
-                          case 2: text = const Text('Wed', style: style); break;
-                          case 3: text = const Text('Thu', style: style); break;
-                          case 4: text = const Text('Fri', style: style); break;
-                          case 5: text = const Text('Sat', style: style); break;
-                          case 6: text = const Text('Sun', style: style); break;
-                          default: text = const Text('', style: style); break;
+                          case 0: text = Text('Mon', style: style); break;
+                          case 1: text = Text('Tue', style: style); break;
+                          case 2: text = Text('Wed', style: style); break;
+                          case 3: text = Text('Thu', style: style); break;
+                          case 4: text = Text('Fri', style: style); break;
+                          case 5: text = Text('Sat', style: style); break;
+                          case 6: text = Text('Sun', style: style); break;
+                          default: text = Text('', style: style); break;
                         }
                         return SideTitleWidget(
                           meta: meta,

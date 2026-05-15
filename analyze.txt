@@ -1,0 +1,15 @@
+Analyzing Grid...                                               
+
+  error - Invalid constant value - lib\src\features\dashboard\presentation\screens\analytics_dashboard_screen.dart:54:30 - invalid_constant
+  error - The values in a const list literal must be constants - lib\src\features\dashboard\presentation\screens\analytics_dashboard_screen.dart:54:30 - non_constant_list_element
+  error - Invalid constant value - lib\src\features\dashboard\presentation\screens\analytics_dashboard_screen.dart:62:30 - invalid_constant
+  error - The values in a const list literal must be constants - lib\src\features\dashboard\presentation\screens\analytics_dashboard_screen.dart:62:30 - non_constant_list_element
+  error - Invalid constant value - lib\src\features\dashboard\presentation\widgets\velocity_chart_widget.dart:56:67 - invalid_constant
+  error - Invalid constant value - lib\src\features\dashboard\presentation\widgets\velocity_chart_widget.dart:57:67 - invalid_constant
+  error - Invalid constant value - lib\src\features\dashboard\presentation\widgets\velocity_chart_widget.dart:58:67 - invalid_constant
+  error - Invalid constant value - lib\src\features\dashboard\presentation\widgets\velocity_chart_widget.dart:59:67 - invalid_constant
+  error - Invalid constant value - lib\src\features\dashboard\presentation\widgets\velocity_chart_widget.dart:60:67 - invalid_constant
+  error - Invalid constant value - lib\src\features\dashboard\presentation\widgets\velocity_chart_widget.dart:61:67 - invalid_constant
+  error - Invalid constant value - lib\src\features\dashboard\presentation\widgets\velocity_chart_widget.dart:62:67 - invalid_constant
+  error - Invalid constant value - lib\src\features\dashboard\presentation\widgets\velocity_chart_widget.dart:63:65 - invalid_constant
+

@@ -29,11 +29,11 @@ class ParticipantVideoWidget extends StatelessWidget {
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(8),
-        boxShadow: const [
+        boxShadow: [
           BoxShadow(
-            color: Colors.black12,
+            color: theme.colorScheme.shadow.withAlpha(30),
             blurRadius: 4,
-            offset: Offset(0, 2),
+            offset: const Offset(0, 2),
           ),
         ],
       ),
@@ -62,7 +62,7 @@ class ParticipantVideoWidget extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               decoration: BoxDecoration(
-                color: Colors.black.withAlpha(150),
+                color: theme.colorScheme.surface.withAlpha(200),
                 borderRadius: BorderRadius.circular(4),
               ),
               child: Row(
@@ -70,8 +70,8 @@ class ParticipantVideoWidget extends StatelessWidget {
                 children: [
                   Text(
                     participant.identity,
-                    style: const TextStyle(
-                      color: Colors.white,
+                    style: TextStyle(
+                      color: theme.colorScheme.onSurface,
                       fontSize: 12,
                       fontWeight: FontWeight.w500,
                     ),
@@ -83,8 +83,8 @@ class ParticipantVideoWidget extends StatelessWidget {
                         : Icons.mic_off_rounded,
                     size: 14,
                     color: participant.isMicrophoneEnabled()
-                        ? Colors.white
-                        : Colors.redAccent,
+                        ? theme.colorScheme.onSurface
+                        : theme.colorScheme.error,
                   ),
                 ],
               ),

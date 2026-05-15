@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:grid_app/src/core/constants/app_icons.dart';
 import 'package:grid_app/src/shared/widgets/grid_icon.dart';
@@ -16,9 +17,9 @@ class MainShellScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    // Deep Navy Blue for active items
+    // Deep Navy Blue for active items, theme onSurfaceVariant for inactive
     final activeColor = theme.colorScheme.primary;
-    const inactiveColor = Colors.black54;
+    final inactiveColor = theme.colorScheme.onSurfaceVariant;
 
     return Scaffold(
       body: navigationShell,
@@ -32,22 +33,22 @@ class MainShellScreen extends StatelessWidget {
         type: BottomNavigationBarType.fixed,
         items: [
           BottomNavigationBarItem(
-            icon: const GridIcon(iconPath: AppIcons.analytics, color: inactiveColor),
+            icon: GridIcon(iconPath: AppIcons.analytics, color: inactiveColor),
             activeIcon: GridIcon(iconPath: AppIcons.analytics, color: activeColor),
             label: 'Dashboard',
           ),
           BottomNavigationBarItem(
-            icon: const GridIcon(iconPath: AppIcons.task, color: inactiveColor),
+            icon: GridIcon(iconPath: AppIcons.task, color: inactiveColor),
             activeIcon: GridIcon(iconPath: AppIcons.task, color: activeColor),
             label: 'Kanban',
           ),
           BottomNavigationBarItem(
-            icon: const GridIcon(iconPath: AppIcons.compass, color: inactiveColor),
+            icon: GridIcon(iconPath: AppIcons.compass, color: inactiveColor),
             activeIcon: GridIcon(iconPath: AppIcons.compass, color: activeColor),
             label: 'Map',
           ),
           BottomNavigationBarItem(
-            icon: const Icon(Icons.settings_outlined, color: inactiveColor),
+            icon: Icon(Icons.settings_outlined, color: inactiveColor),
             activeIcon: Icon(Icons.settings, color: activeColor),
             label: 'Settings',
           ),
@@ -57,6 +58,7 @@ class MainShellScreen extends StatelessWidget {
   }
 
   void _onTap(BuildContext context, int index) {
+    HapticFeedback.lightImpact();
     navigationShell.goBranch(
       index,
       initialLocation: index == navigationShell.currentIndex,

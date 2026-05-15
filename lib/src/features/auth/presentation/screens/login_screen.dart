@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:grid_app/src/features/auth/domain/models/app_auth_state.dart';
@@ -31,7 +32,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (!_formKey.currentState!.validate()) {
+      HapticFeedback.heavyImpact();
+      return;
+    }
 
     final email = _emailController.text.trim();
     final password = _passwordController.text;
@@ -58,6 +62,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     // Show error snackbar.
     ref.listen<AppAuthState>(authNotifierProvider, (prev, next) {
       if (next is AuthError) {
+        HapticFeedback.heavyImpact();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Row(
@@ -79,6 +84,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             ),
           ),
         );
+      } else if (next is Authenticated) {
+        HapticFeedback.mediumImpact();
       }
     });
 
@@ -124,9 +131,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               )
             ],
           ),
-          child: const Icon(
+          child: Icon(
             Icons.grid_view_rounded,
-            color: Colors.white,
+            color: theme.colorScheme.onPrimary,
             size: 28,
           ),
         ),
@@ -191,6 +198,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       size: 20,
                     ),
                     onPressed: () {
+                      HapticFeedback.lightImpact();
                       setState(() => _obscurePassword = !_obscurePassword);
                     },
                   ),
@@ -207,10 +215,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 child: ElevatedButton(
                   onPressed: isLoading ? null : _submit,
                   child: isLoading
-                      ? const SizedBox(
+                      ? SizedBox(
                           width: 20,
                           height: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                          child: CircularProgressIndicator(strokeWidth: 2, color: theme.colorScheme.onPrimary),
                         )
                       : Text(_isSignUp ? 'Create Account' : 'Sign In'),
                 ),
@@ -231,10 +239,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           style: theme.textTheme.bodyMedium,
         ),
         TextButton(
-          onPressed: isLoading ? null : () => setState(() => _isSignUp = !_isSignUp),
+          onPressed: isLoading
+              ? null
+              : () {
+                  HapticFeedback.lightImpact();
+                  setState(() => _isSignUp = !_isSignUp);
+                },
           child: Text(_isSignUp ? 'Sign in' : 'Sign up'),
         ),
       ],
     );
   }
 }
+

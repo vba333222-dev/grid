@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:grid_app/src/core/theme/app_theme.dart';
 import 'package:grid_app/src/features/team_management/domain/models/app_user.dart';
 
 class UserListTile extends StatelessWidget {
@@ -27,11 +28,11 @@ class UserListTile extends StatelessWidget {
         roleDisplay = 'Admin';
         break;
       case AppRole.manager:
-        roleColor = Colors.teal;
+        roleColor = AppTheme.success;
         roleDisplay = 'Manager';
         break;
       case AppRole.fieldWorker:
-        roleColor = Colors.orange;
+        roleColor = AppTheme.warning;
         roleDisplay = 'Field Worker';
         break;
     }
@@ -50,12 +51,12 @@ class UserListTile extends StatelessWidget {
               ? CachedNetworkImageProvider(user.avatarUrl!)
               : null,
           child: user.avatarUrl == null 
-              ? const Icon(Icons.person, color: Colors.white)
+              ? Icon(Icons.person, color: theme.colorScheme.onSurfaceVariant)
               : null,
         ),
         title: Text(
           user.fullName,
-          style: const TextStyle(fontWeight: FontWeight.w600, color: Colors.black87),
+          style: TextStyle(fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
         ),
         subtitle: Row(
           children: [
@@ -79,7 +80,7 @@ class UserListTile extends StatelessWidget {
             Expanded(
               child: Text(
                 user.email,
-                style: const TextStyle(fontSize: 12, color: Colors.black54),
+                style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
                 overflow: TextOverflow.ellipsis,
               ),
             ),

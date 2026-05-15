@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'package:postgres/postgres.dart';
 
 void main() async {
@@ -13,7 +12,8 @@ void main() async {
       ),
       settings: ConnectionSettings(sslMode: SslMode.require),
     );
-    
+
+    // ignore: avoid_print
     print('>> Membuat tabel task_comments...');
     final ddl = '''
       CREATE TABLE IF NOT EXISTS task_comments (
@@ -26,39 +26,49 @@ void main() async {
         user_avatar TEXT NOT NULL
       );
     ''';
-    
+
     try {
       await connection.execute(ddl);
+      // ignore: avoid_print
       print('Table created successfully.');
-    } catch(e) {
+    } catch (e) {
+      // ignore: avoid_print
       print('Table creation error: \${e}');
     }
 
     try {
-      await connection.execute("alter publication supabase_realtime add table task_comments;");
+      await connection.execute(
+        "alter publication supabase_realtime add table task_comments;",
+      );
     } catch (e) {
+      // ignore: avoid_print
       print("Warning: Realtime alter blocked: \${e}");
     }
-    
+
+    // ignore: avoid_print
     print('>> Injecting Dummy Comments...');
     final fetchTask = await connection.execute("SELECT id FROM tasks LIMIT 1");
-    if(fetchTask.isNotEmpty) {
-       final taskId = fetchTask[0][0] as String;
-       final insert = '''
+    if (fetchTask.isNotEmpty) {
+      // ignore: unused_local_variable
+      final taskId = fetchTask[0][0] as String;
+      final insert = '''
        INSERT INTO task_comments (task_id, user_id, content, user_name, user_avatar) VALUES 
        ('\$taskId', 'sys-001', 'System looks stable from the initial tests.', 'Sonia Grid', 'https://i.pravatar.cc/100?img=9'),
        ('\$taskId', 'sys-002', 'Acknowledged. Submitting field report now.', 'Angga Worker', 'https://i.pravatar.cc/100?img=11')
        ''';
-       try {
-         await connection.execute(insert);
-       } catch (e) {
-         print("Insert error: \${e}");
-       }
+      try {
+        await connection.execute(insert);
+      } catch (e) {
+        // ignore: avoid_print
+        print("Insert error: \${e}");
+      }
     }
-    
+
+    // ignore: avoid_print
     print('>> SUCCESS: Database comments infrastructure mapped.');
     await connection.close();
-  } catch(e) {
+  } catch (e) {
+    // ignore: avoid_print
     print('Failed Connection: \${e}');
   }
 }

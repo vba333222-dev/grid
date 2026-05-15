@@ -14,14 +14,15 @@ class SplashScreen extends ConsumerStatefulWidget {
   ConsumerState<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends ConsumerState<SplashScreen> with SingleTickerProviderStateMixin {
+class _SplashScreenState extends ConsumerState<SplashScreen>
+    with SingleTickerProviderStateMixin {
   late AnimationController _controller;
 
   @override
   void initState() {
     super.initState();
     _controller = AnimationController(vsync: this);
-    
+
     // Add listener to determine when the animation successfully finishes
     _controller.addStatusListener((status) {
       if (status == AnimationStatus.completed) {
@@ -55,7 +56,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> with SingleTickerPr
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white, // Pure white for clean corporate look
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: Center(
         child: Lottie.asset(
           AppBrand.splashLottie,
@@ -68,7 +69,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> with SingleTickerPr
           errorBuilder: (context, error, stackTrace) {
             // If the Lottie fails to load structurally, bypass gently based on current auth state.
             WidgetsBinding.instance.addPostFrameCallback((_) {
-               _handleNavigation();
+              _handleNavigation();
             });
             return const SizedBox.shrink(); // Fallback UI.
           },

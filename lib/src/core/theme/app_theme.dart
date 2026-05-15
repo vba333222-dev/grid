@@ -1,46 +1,57 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-/// Grid application theme — "Corporate Solid"
-/// Clean, elegant, enterprise SaaS design.
-abstract final class AppTheme {
-  // ─── Light Theme Colors ─────────────────────────────────────
-  static const Color lightPrimary = Color(0xFF0F4C81);
-  static const Color lightBackground = Color(0xFFF8F9FA);
+class AppTheme {
+  static const Color lightPrimary = Color(0xFF1E293B);
+  static const Color lightBackground = Color(0xFFF8FAFC);
   static const Color lightSurface = Color(0xFFFFFFFF);
-  
-  // ─── Dark Theme Colors ──────────────────────────────────────
-  static const Color darkPrimary = Color(0xFF4DA8DA);
-  static const Color darkBackground = Color(0xFF1E293B);
-  static const Color darkSurface = Color(0xFF0F172A);
+  static const Color lightTertiary = Color(0xFFF1F5F9);
 
-  // ─── Shared Shared Colors ───────────────────────────────────
-  static const Color textPrimaryLight = Color(0xFF1F2937);
-  static const Color textSecondaryLight = Color(0xFF6B7280);
-  static const Color textPrimaryDark = Color(0xFFF9FAFB);
-  static const Color textSecondaryDark = Color(0xFF9CA3AF);
+  static const Color darkPrimary = Color(0xFFC6A969);
+  static const Color darkBackground = Color(0xFF0F172A);
+  static const Color darkSurface = Color(0xFF111827);
+  static const Color darkSurfaceVariant = Color(0xFF1E293B);
 
-  static const Color error = Color(0xFFEF4444);
-  static const Color success = Color(0xFF10B981);
-  static const Color warning = Color(0xFFF59E0B);
+  static const Color textPrimaryLight = Color(0xFF0F172A);
+  static const Color textSecondaryLight = Color(0xFF475569);
+  static const Color textMutedLight = Color(0xFF94A3B8);
 
-  // ─── Light Mode Theme ───────────────────────────────────────
+  static const Color textPrimaryDark = Color(0xFFF8FAFC);
+  static const Color textSecondaryDark = Color(0xFFCBD5E1);
+  static const Color textMutedDark = Color(0xFF64748B);
+
+  static const Color accentLight = Color(0xFFD4A373);
+  static const Color accentDark = Color(0xFFC6A969);
+
+  static const Color appError = Color(0xFFB91C1C);
+  static const Color success = Color(0xFF166534);
+  static const Color warning = Color(0xFFB45309);
+  static const Color info = Color(0xFF1D4ED8);
+
   static ThemeData get lightTheme {
     final baseTextTheme = ThemeData.light().textTheme;
-    
+
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.light,
       colorScheme: const ColorScheme.light(
         primary: lightPrimary,
         surface: lightSurface,
-        error: error,
+        error: appError,
+        onPrimary: Colors.white,
+        onSurface: textPrimaryLight,
+        onSurfaceVariant: textSecondaryLight,
       ),
       scaffoldBackgroundColor: lightBackground,
       textTheme: GoogleFonts.interTextTheme(baseTextTheme).copyWith(
-        displayLarge: const TextStyle(color: textPrimaryLight),
-        bodyLarge: const TextStyle(color: textPrimaryLight),
-        bodyMedium: const TextStyle(color: textSecondaryLight),
+        displayLarge: const TextStyle(color: textPrimaryLight, fontSize: 32, fontWeight: FontWeight.w600),
+        headlineLarge: const TextStyle(color: textPrimaryLight, fontSize: 28, fontWeight: FontWeight.w600),
+        headlineMedium: const TextStyle(color: textPrimaryLight, fontSize: 22, fontWeight: FontWeight.w600),
+        titleLarge: const TextStyle(color: textPrimaryLight, fontSize: 18, fontWeight: FontWeight.w500),
+        bodyLarge: const TextStyle(color: textPrimaryLight, fontSize: 16, fontWeight: FontWeight.w400),
+        bodyMedium: const TextStyle(color: textSecondaryLight, fontSize: 15, fontWeight: FontWeight.w400),
+        labelLarge: const TextStyle(color: textPrimaryLight, fontSize: 13, fontWeight: FontWeight.w500),
+        bodySmall: const TextStyle(color: textMutedLight, fontSize: 12, fontWeight: FontWeight.w400),
       ),
       appBarTheme: const AppBarTheme(
         backgroundColor: lightSurface,
@@ -61,14 +72,20 @@ abstract final class AppTheme {
           elevation: 1,
           shadowColor: Colors.black26,
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(8),
-          ),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
           textStyle: const TextStyle(
-            fontSize: 14,
+            fontSize: 16,
             fontWeight: FontWeight.w600,
             letterSpacing: 0.5,
           ),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: lightPrimary,
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          side: const BorderSide(color: lightPrimary),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
@@ -80,22 +97,25 @@ abstract final class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: lightSurface,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 20,
+          vertical: 16,
+        ),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-          borderSide: const BorderSide(color: Color(0xFFD1D5DB)),
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-          borderSide: const BorderSide(color: Color(0xFFD1D5DB)),
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(12),
           borderSide: const BorderSide(color: lightPrimary, width: 2),
         ),
         errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-          borderSide: const BorderSide(color: error),
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: appError),
         ),
         labelStyle: const TextStyle(color: textSecondaryLight),
       ),
@@ -105,34 +125,53 @@ abstract final class AppTheme {
         shadowColor: Colors.black12,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8),
-          side: const BorderSide(color: Color(0xFFF3F4F6), width: 1),
+          borderRadius: BorderRadius.circular(18),
+          side: const BorderSide(color: Color(0xFFF1F5F9), width: 1),
         ),
       ),
       dividerTheme: const DividerThemeData(
         color: Color(0xFFE5E7EB),
         thickness: 1,
       ),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        ),
+      ),
+      dialogTheme: DialogThemeData(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      ),
     );
   }
 
-  // ─── Dark Mode Theme ────────────────────────────────────────
   static ThemeData get darkTheme {
     final baseTextTheme = ThemeData.dark().textTheme;
-    
+
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
       colorScheme: const ColorScheme.dark(
         primary: darkPrimary,
         surface: darkSurface,
-        error: error,
+        error: appError,
+        onPrimary: Colors.white,
+        onSurface: textPrimaryDark,
+        onSurfaceVariant: textSecondaryDark,
       ),
       scaffoldBackgroundColor: darkBackground,
       textTheme: GoogleFonts.interTextTheme(baseTextTheme).copyWith(
-        displayLarge: const TextStyle(color: textPrimaryDark),
-        bodyLarge: const TextStyle(color: textPrimaryDark),
-        bodyMedium: const TextStyle(color: textSecondaryDark),
+        displayLarge: const TextStyle(color: textPrimaryDark, fontSize: 32, fontWeight: FontWeight.w600),
+        headlineLarge: const TextStyle(color: textPrimaryDark, fontSize: 28, fontWeight: FontWeight.w600),
+        headlineMedium: const TextStyle(color: textPrimaryDark, fontSize: 22, fontWeight: FontWeight.w600),
+        titleLarge: const TextStyle(color: textPrimaryDark, fontSize: 18, fontWeight: FontWeight.w500),
+        bodyLarge: const TextStyle(color: textPrimaryDark, fontSize: 16, fontWeight: FontWeight.w400),
+        bodyMedium: const TextStyle(color: textSecondaryDark, fontSize: 15, fontWeight: FontWeight.w400),
+        labelLarge: const TextStyle(color: textPrimaryDark, fontSize: 13, fontWeight: FontWeight.w500),
+        bodySmall: const TextStyle(color: textMutedDark, fontSize: 12, fontWeight: FontWeight.w400),
       ),
       appBarTheme: const AppBarTheme(
         backgroundColor: darkSurface,
@@ -153,14 +192,20 @@ abstract final class AppTheme {
           elevation: 1,
           shadowColor: Colors.black45,
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(8),
-          ),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
           textStyle: const TextStyle(
-            fontSize: 14,
+            fontSize: 16,
             fontWeight: FontWeight.w600,
             letterSpacing: 0.5,
           ),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: darkPrimary,
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          side: const BorderSide(color: darkPrimary),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
@@ -172,22 +217,25 @@ abstract final class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: darkSurface,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 20,
+          vertical: 16,
+        ),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(12),
           borderSide: const BorderSide(color: Color(0xFF334155)),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(12),
           borderSide: const BorderSide(color: Color(0xFF334155)),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(12),
           borderSide: const BorderSide(color: darkPrimary, width: 2),
         ),
         errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-          borderSide: const BorderSide(color: error),
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: appError),
         ),
         labelStyle: const TextStyle(color: textSecondaryDark),
       ),
@@ -197,14 +245,27 @@ abstract final class AppTheme {
         shadowColor: Colors.black26,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8),
-          side: const BorderSide(color: Color(0xFF1E293B), width: 1),
+          borderRadius: BorderRadius.circular(18),
+          side: const BorderSide(color: Color(0xFF334155), width: 1),
         ),
       ),
       dividerTheme: const DividerThemeData(
-        color: Color(0xFF1E293B), 
+        color: Color(0xFF334155),
         thickness: 1,
+      ),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        ),
+      ),
+      dialogTheme: DialogThemeData(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       ),
     );
   }
 }
+

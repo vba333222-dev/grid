@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:grid_app/src/features/field_camera/domain/models/captured_media.dart';
@@ -21,7 +22,7 @@ class MediaPreviewScreen extends ConsumerWidget {
     final imagePath = media.watermarkedPath ?? media.filePath;
 
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: theme.scaffoldBackgroundColor,
       body: Stack(
         children: [
           // Image preview — fills the screen.
@@ -43,21 +44,22 @@ class MediaPreviewScreen extends ConsumerWidget {
                 child: Row(
                   children: [
                     IconButton(
-                      onPressed: () => Navigator.of(context).pop(),
-                      icon: const Icon(Icons.close_rounded, color: Colors.white),
+                      onPressed: () {
+                        HapticFeedback.lightImpact();
+                        Navigator.of(context).pop();
+                      },
+                      icon: Icon(Icons.close_rounded, color: theme.colorScheme.onSurface),
                       style: IconButton.styleFrom(
-                        backgroundColor: Colors.black38,
+                        backgroundColor: theme.colorScheme.surface.withAlpha(140),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(8),
                         ),
                       ),
                     ),
                     const SizedBox(width: 12),
-                    const Text(
+                    Text(
                       'Review Photo',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 16,
+                      style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -76,20 +78,19 @@ class MediaPreviewScreen extends ConsumerWidget {
                 margin: const EdgeInsets.only(right: 16, top: 12),
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 decoration: BoxDecoration(
-                  color: Colors.black54,
+                  color: theme.colorScheme.surface.withAlpha(160),
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.location_on_outlined,
-                        color: Colors.white70, size: 14),
+                    Icon(Icons.location_on_outlined,
+                        color: theme.colorScheme.onSurfaceVariant, size: 14),
                     const SizedBox(width: 4),
                     Text(
                       '${media.latitude.toStringAsFixed(4)}, ${media.longitude.toStringAsFixed(4)}',
-                      style: const TextStyle(
-                        color: Colors.white70,
-                        fontSize: 11,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
                         fontWeight: FontWeight.w500,
                       ),
                     ),
@@ -107,11 +108,11 @@ class MediaPreviewScreen extends ConsumerWidget {
             child: SafeArea(
               child: Container(
                 padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.bottomCenter,
                     end: Alignment.topCenter,
-                    colors: [Colors.black87, Colors.transparent],
+                    colors: [theme.colorScheme.surface.withAlpha(220), Colors.transparent],
                   ),
                 ),
                 child: Row(
@@ -119,12 +120,15 @@ class MediaPreviewScreen extends ConsumerWidget {
                     // Retake button.
                     Expanded(
                       child: OutlinedButton.icon(
-                        onPressed: () => Navigator.of(context).pop('retake'),
+                        onPressed: () {
+                          HapticFeedback.lightImpact();
+                          Navigator.of(context).pop('retake');
+                        },
                         icon: const Icon(Icons.refresh_rounded, size: 18),
                         label: const Text('Retake'),
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: Colors.white,
-                          side: const BorderSide(color: Colors.white54),
+                          foregroundColor: theme.colorScheme.onSurface,
+                          side: BorderSide(color: theme.colorScheme.onSurfaceVariant),
                           padding: const EdgeInsets.symmetric(vertical: 16),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(8),
@@ -137,6 +141,7 @@ class MediaPreviewScreen extends ConsumerWidget {
                     Expanded(
                       child: ElevatedButton.icon(
                         onPressed: () {
+                          HapticFeedback.mediumImpact();
                           ref.read(syncControllerProvider.notifier).enqueue(media);
                           Navigator.of(context).pop('save');
                         },
@@ -144,7 +149,7 @@ class MediaPreviewScreen extends ConsumerWidget {
                         label: const Text('Save & Upload'),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: theme.colorScheme.primary,
-                          foregroundColor: Colors.white,
+                          foregroundColor: theme.colorScheme.onPrimary,
                           padding: const EdgeInsets.symmetric(vertical: 16),
                           elevation: 2,
                           shape: RoundedRectangleBorder(

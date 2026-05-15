@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'package:postgres/postgres.dart';
 
 void main() async {
@@ -13,21 +12,26 @@ void main() async {
       ),
       settings: ConnectionSettings(sslMode: SslMode.require),
     );
-    
+
+    // ignore: avoid_print
     print('Checking projects table...');
     final result = await connection.execute("SELECT id, title FROM projects");
     for (final row in result) {
-      print('Project: \${row[0]} - \${row[1]}');
+      // ignore: avoid_print
+      print('Project: ${row[0]} - ${row[1]}');
     }
-    
+
+    // ignore: avoid_print
     print('Checking tasks table...');
     final tasks = await connection.execute("SELECT id, title FROM tasks");
     for (final row in tasks) {
-      print('Task: \${row[0]} - \${row[1]}');
+      // ignore: avoid_print
+      print('Task: ${row[0]} - ${row[1]}');
     }
-    
+
     await connection.close();
-  } catch(e) {
-    print('Failed: \$e');
+  } catch (e) {
+    // ignore: avoid_print
+    print('Failed: $e');
   }
 }

@@ -36,7 +36,7 @@ class TimelineHeaderWidget extends StatelessWidget {
             width: dayWidth,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: isToday ? theme.colorScheme.primary.withAlpha(20) : (isWeekend ? Colors.black.withAlpha(5) : Colors.transparent),
+              color: isToday ? theme.colorScheme.primary.withAlpha(20) : (isWeekend ? theme.colorScheme.onSurface.withAlpha(15) : Colors.transparent),
               border: Border(
                 right: BorderSide(color: theme.colorScheme.outlineVariant.withAlpha(100)),
               ),
@@ -48,7 +48,7 @@ class TimelineHeaderWidget extends StatelessWidget {
                   _getWeekdayInitial(currentDate.weekday),
                   style: TextStyle(
                     fontSize: 10,
-                    color: isToday ? theme.colorScheme.primary : (isWeekend ? Colors.black38 : Colors.black54),
+                    color: isToday ? theme.colorScheme.primary : (isWeekend ? theme.colorScheme.onSurfaceVariant.withAlpha(128) : theme.colorScheme.onSurfaceVariant),
                     fontWeight: isToday ? FontWeight.bold : FontWeight.normal,
                   ),
                 ),
@@ -56,7 +56,7 @@ class TimelineHeaderWidget extends StatelessWidget {
                   '${currentDate.day}',
                   style: TextStyle(
                     fontSize: 14,
-                    color: isToday ? theme.colorScheme.primary : Colors.black87,
+                    color: isToday ? theme.colorScheme.primary : theme.colorScheme.onSurface,
                     fontWeight: isToday ? FontWeight.bold : FontWeight.normal,
                   ),
                 ),

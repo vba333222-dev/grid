@@ -15,5 +15,8 @@
   "license": "ISC",
   "dependencies": {
     "pg": "^8.20.0"
+  },
+  "devDependencies": {
+    "sharp": "^0.34.5"
   }
 }

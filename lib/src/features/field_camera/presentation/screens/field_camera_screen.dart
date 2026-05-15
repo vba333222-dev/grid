@@ -1,5 +1,6 @@
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:permission_handler/permission_handler.dart';
 
@@ -46,6 +47,7 @@ class _FieldCameraScreenState extends ConsumerState<FieldCameraScreen> {
     // Listen for capture results and navigate to preview.
     ref.listen<CaptureState>(captureProvider, (prev, next) {
       if (next is CaptureSuccess) {
+        HapticFeedback.mediumImpact();
         Navigator.of(context)
             .push<String>(
           MaterialPageRoute(
@@ -61,11 +63,11 @@ class _FieldCameraScreenState extends ConsumerState<FieldCameraScreen> {
             if (context.mounted) {
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
-                  content: const Row(
+                  content: Row(
                     children: [
-                      Icon(Icons.cloud_upload_outlined, color: Colors.white, size: 18),
-                      SizedBox(width: 12),
-                      Expanded(
+                      Icon(Icons.cloud_upload_outlined, color: theme.colorScheme.onPrimary, size: 18),
+                      const SizedBox(width: 12),
+                      const Expanded(
                         child: Text('Saved to queue — will upload when online'),
                       ),
                     ],
@@ -86,6 +88,7 @@ class _FieldCameraScreenState extends ConsumerState<FieldCameraScreen> {
           }
         });
       } else if (next is CaptureFailure) {
+        HapticFeedback.heavyImpact();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(next.message),
@@ -99,7 +102,7 @@ class _FieldCameraScreenState extends ConsumerState<FieldCameraScreen> {
     // Step 1: Waiting for permission check.
     if (!_permissionChecked) {
       return Scaffold(
-        backgroundColor: Colors.black,
+        backgroundColor: theme.scaffoldBackgroundColor,
         body: Center(
           child: CircularProgressIndicator(color: theme.colorScheme.primary),
         ),
@@ -151,7 +154,7 @@ class _FieldCameraScreenState extends ConsumerState<FieldCameraScreen> {
     final isCapturing = captureState is CaptureProcessing;
 
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: theme.scaffoldBackgroundColor,
       body: Stack(
         children: [
           // Camera preview.
@@ -166,7 +169,7 @@ class _FieldCameraScreenState extends ConsumerState<FieldCameraScreen> {
                   padding: const EdgeInsets.all(32),
                   child: Text(
                     message,
-                    style: const TextStyle(color: Colors.white70),
+                    style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.error),
                     textAlign: TextAlign.center,
                   ),
                 ),
@@ -194,21 +197,22 @@ class _FieldCameraScreenState extends ConsumerState<FieldCameraScreen> {
                 child: Row(
                   children: [
                     IconButton(
-                      onPressed: () => Navigator.of(context).pop(),
-                      icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
+                      onPressed: () {
+                        HapticFeedback.lightImpact();
+                        Navigator.of(context).pop();
+                      },
+                      icon: Icon(Icons.arrow_back_rounded, color: theme.colorScheme.onSurface),
                       style: IconButton.styleFrom(
-                        backgroundColor: Colors.black38,
+                        backgroundColor: theme.colorScheme.surface.withAlpha(140),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(8),
                         ),
                       ),
                     ),
                     const SizedBox(width: 12),
-                    const Text(
+                    Text(
                       'Field Camera',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 16,
+                      style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -226,11 +230,11 @@ class _FieldCameraScreenState extends ConsumerState<FieldCameraScreen> {
             child: SafeArea(
               child: Container(
                 padding: const EdgeInsets.symmetric(vertical: 24),
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.bottomCenter,
                     end: Alignment.topCenter,
-                    colors: [Colors.black54, Colors.transparent],
+                    colors: [theme.colorScheme.surface.withAlpha(180), Colors.transparent],
                   ),
                 ),
                 child: Center(
@@ -255,7 +259,10 @@ class _FieldCameraScreenState extends ConsumerState<FieldCameraScreen> {
 
     return GestureDetector(
       onTap: canCapture && controller != null
-          ? () => ref.read(captureProvider.notifier).capture(controller, widget.taskId)
+          ? () {
+              HapticFeedback.lightImpact();
+              ref.read(captureProvider.notifier).capture(controller, widget.taskId);
+            }
           : null,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 150),
@@ -263,12 +270,12 @@ class _FieldCameraScreenState extends ConsumerState<FieldCameraScreen> {
         height: 72,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: canCapture ? Colors.white : Colors.white38,
-          border: Border.all(color: Colors.white54, width: 4),
+          color: canCapture ? theme.colorScheme.primary : theme.colorScheme.primary.withAlpha(100),
+          border: Border.all(color: theme.colorScheme.onSurface.withAlpha(100), width: 4),
           boxShadow: canCapture
               ? [
                   BoxShadow(
-                    color: Colors.black.withAlpha(60),
+                    color: theme.colorScheme.shadow.withAlpha(60),
                     blurRadius: 12,
                     offset: const Offset(0, 4),
                   ),
@@ -280,7 +287,7 @@ class _FieldCameraScreenState extends ConsumerState<FieldCameraScreen> {
                 padding: const EdgeInsets.all(20),
                 child: CircularProgressIndicator(
                   strokeWidth: 2.5,
-                  color: theme.colorScheme.primary,
+                  color: theme.colorScheme.onPrimary,
                 ),
               )
             : null,

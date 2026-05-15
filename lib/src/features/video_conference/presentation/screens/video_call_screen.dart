@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -13,22 +14,23 @@ class VideoCallScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(roomNotifierProvider);
     final notifier = ref.read(roomNotifierProvider.notifier);
+    final theme = Theme.of(context);
 
-    // Deep Navy Blue or Slate Gray background. Let's use a very dark slate.
-    const bgColor = Color(0xFF1E293B); 
+    // Deep Navy Blue or Slate Gray background. Let's use theme.scaffoldBackgroundColor.
+    final bgColor = theme.scaffoldBackgroundColor; 
 
     if (state.isConnecting) {
-      return const Scaffold(
+      return Scaffold(
         backgroundColor: bgColor,
         body: Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              CircularProgressIndicator(color: Colors.white),
-              SizedBox(height: 16),
+              CircularProgressIndicator(color: theme.colorScheme.primary),
+              const SizedBox(height: 16),
               Text(
                 'Connecting to Team Meeting...',
-                style: TextStyle(color: Colors.white, fontSize: 16),
+                style: TextStyle(color: theme.colorScheme.onSurface, fontSize: 16),
               ),
             ],
           ),
@@ -43,16 +45,19 @@ class VideoCallScreen extends ConsumerWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.error_outline, color: Colors.redAccent, size: 48),
+              Icon(Icons.error_outline, color: theme.colorScheme.error, size: 48),
               const SizedBox(height: 16),
               Text(
                 state.error!,
-                style: const TextStyle(color: Colors.white, fontSize: 16),
+                style: TextStyle(color: theme.colorScheme.onSurface, fontSize: 16),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 24),
               ElevatedButton(
-                onPressed: () => context.pop(),
+                onPressed: () {
+                  HapticFeedback.lightImpact();
+                  context.pop();
+                },
                 child: const Text('Go Back'),
               ),
             ],
@@ -92,8 +97,9 @@ class VideoCallScreen extends ConsumerWidget {
               top: 16,
               left: 16,
               child: IconButton(
-                icon: const Icon(Icons.arrow_back, color: Colors.white),
+                icon: Icon(Icons.arrow_back, color: theme.colorScheme.onSurface),
                 onPressed: () {
+                  HapticFeedback.lightImpact();
                   notifier.disconnect();
                   context.pop();
                 },
@@ -129,13 +135,13 @@ class VideoCallScreen extends ConsumerWidget {
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: theme.colorScheme.surface,
                     borderRadius: BorderRadius.circular(32),
-                    boxShadow: const [
+                    boxShadow: [
                       BoxShadow(
-                        color: Colors.black26,
+                        color: theme.colorScheme.shadow.withAlpha(25),
                         blurRadius: 10,
-                        offset: Offset(0, 4),
+                        offset: const Offset(0, 4),
                       )
                     ],
                   ),
@@ -144,32 +150,42 @@ class VideoCallScreen extends ConsumerWidget {
                     children: [
                       _ControlButton(
                         icon: state.isMicEnabled ? Icons.mic : Icons.mic_off,
-                        color: state.isMicEnabled ? Colors.black87 : Colors.red,
-                        onPressed: () => notifier.toggleMicrophone(),
+                        color: state.isMicEnabled ? theme.colorScheme.onSurface : theme.colorScheme.error,
+                        onPressed: () {
+                          HapticFeedback.lightImpact();
+                          notifier.toggleMicrophone();
+                        },
                       ),
                       const SizedBox(width: 16),
                       _ControlButton(
                         icon: state.isCameraEnabled ? Icons.videocam : Icons.videocam_off,
-                        color: state.isCameraEnabled ? Colors.black87 : Colors.red,
-                        onPressed: () => notifier.toggleCamera(),
+                        color: state.isCameraEnabled ? theme.colorScheme.onSurface : theme.colorScheme.error,
+                        onPressed: () {
+                          HapticFeedback.lightImpact();
+                          notifier.toggleCamera();
+                        },
                       ),
                       const SizedBox(width: 16),
                       _ControlButton(
                         icon: state.isScreenSharing ? Icons.stop_screen_share : Icons.screen_share,
-                        color: state.isScreenSharing ? Colors.blue : Colors.black87,
-                        onPressed: () => notifier.toggleScreenShare(),
+                        color: state.isScreenSharing ? theme.colorScheme.primary : theme.colorScheme.onSurface,
+                        onPressed: () {
+                          HapticFeedback.lightImpact();
+                          notifier.toggleScreenShare();
+                        },
                       ),
                       const SizedBox(width: 24),
                       // End Call Button
                       FloatingActionButton(
                         mini: true,
-                        backgroundColor: Colors.red,
+                        backgroundColor: theme.colorScheme.error,
                         elevation: 0,
                         onPressed: () {
+                          HapticFeedback.lightImpact();
                           notifier.disconnect();
                           context.pop();
                         },
-                        child: const Icon(Icons.call_end, color: Colors.white),
+                        child: Icon(Icons.call_end, color: theme.colorScheme.onPrimary),
                       ),
                     ],
                   ),

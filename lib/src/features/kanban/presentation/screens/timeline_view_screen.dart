@@ -43,7 +43,7 @@ class TimelineViewScreen extends StatelessWidget {
                   right: BorderSide(color: theme.colorScheme.outlineVariant),
                 ),
                 boxShadow: [
-                  BoxShadow(color: Colors.black.withAlpha(10), blurRadius: 4, offset: const Offset(2, 0)),
+                  BoxShadow(color: theme.colorScheme.shadow.withAlpha(10), blurRadius: 4, offset: const Offset(2, 0)),
                 ],
               ),
               child: Column(
@@ -72,7 +72,7 @@ class TimelineViewScreen extends StatelessWidget {
                             radius: 10,
                             backgroundColor: theme.colorScheme.outlineVariant,
                             backgroundImage: task.assignee != null ? const CachedNetworkImageProvider('https://i.pravatar.cc/100') : null,
-                            child: task.assignee == null ? const Icon(Icons.person, size: 12, color: Colors.white) : null,
+                            child: task.assignee == null ? Icon(Icons.person, size: 12, color: theme.colorScheme.onSurfaceVariant) : null,
                           ),
                           const SizedBox(width: 8),
                           Expanded(

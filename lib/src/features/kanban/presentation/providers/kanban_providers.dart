@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:uuid/uuid.dart';
 
 import 'package:grid_app/src/core/error/result.dart';
 import 'package:grid_app/src/features/kanban/data/datasources/task_local_data_source.dart';
@@ -47,9 +48,10 @@ class KanbanBoardState {
 
 // ─── Kanban Board Notifier ────────────────────────────────────
 
-final kanbanBoardProvider = NotifierProvider<KanbanBoardNotifier, KanbanBoardState>(
-  KanbanBoardNotifier.new,
-);
+final kanbanBoardProvider =
+    NotifierProvider<KanbanBoardNotifier, KanbanBoardState>(
+      KanbanBoardNotifier.new,
+    );
 
 class KanbanBoardNotifier extends Notifier<KanbanBoardState> {
   static const String _defaultProjectId = 'proj_default';
@@ -76,12 +78,14 @@ class KanbanBoardNotifier extends Notifier<KanbanBoardState> {
 
     // 2. Fetch from Remote DB (Supabase) and sync
     try {
-      final remoteColumnsResult = await remoteDb.fetchColumns(_defaultProjectId);
+      final remoteColumnsResult = await remoteDb.fetchColumns(
+        _defaultProjectId,
+      );
       if (remoteColumnsResult is Success<List<BoardColumn>>) {
-        final remoteCols = remoteColumnsResult.value;
+        final remoteCols = remoteColumnsResult.data;
         if (remoteCols.isNotEmpty) {
-           await localDb.upsertColumns(remoteCols);
-           columns = remoteCols;
+          await localDb.upsertColumns(remoteCols);
+          columns = remoteCols;
         }
       }
 
@@ -89,19 +93,15 @@ class KanbanBoardNotifier extends Notifier<KanbanBoardState> {
       if (colIds.isNotEmpty) {
         final remoteTasksResult = await remoteDb.fetchTasksForColumns(colIds);
         if (remoteTasksResult is Success<List<Task>>) {
-          final remoteTasks = remoteTasksResult.value;
+          final remoteTasks = remoteTasksResult.data;
           if (remoteTasks.isNotEmpty) {
-             await localDb.upsertTasks(remoteTasks);
-             tasks = remoteTasks;
+            await localDb.upsertTasks(remoteTasks);
+            tasks = remoteTasks;
           }
         }
       }
-      
-      state = state.copyWith(
-        isLoading: false,
-        columns: columns,
-        tasks: tasks,
-      );
+
+      state = state.copyWith(isLoading: false, columns: columns, tasks: tasks);
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
@@ -122,14 +122,14 @@ class KanbanBoardNotifier extends Notifier<KanbanBoardState> {
     final newTask = oldTask.copyWith(columnId: newColumnId);
     final newTasks = List<Task>.from(state.tasks);
     newTasks[taskIndex] = newTask;
-    
+
     state = state.copyWith(tasks: newTasks);
 
     // 2. Local Database sync
     try {
       final localDb = ref.read(taskLocalDataSourceProvider);
       await localDb.upsertTask(newTask);
-      
+
       // 3. Remote Data sync (Fire and forget, or handle failure)
       _syncTaskToRemote(newTask, oldTask);
     } catch (e) {
@@ -141,10 +141,13 @@ class KanbanBoardNotifier extends Notifier<KanbanBoardState> {
   Future<void> _syncTaskToRemote(Task currentTask, Task previousTask) async {
     final remoteDb = ref.read(taskRemoteDataSourceProvider);
     final result = await remoteDb.upsertTask(currentTask);
-    
+
     // On failure, rollback State & Local.
     if (result is Failure) {
-      _rollbackTask(previousTask, 'Sync failed: \${(result as Failure).message}. Reverted.');
+      _rollbackTask(
+        previousTask,
+        'Sync failed: \${(result as Failure).message}. Reverted.',
+      );
     }
   }
 
@@ -163,5 +166,46 @@ class KanbanBoardNotifier extends Notifier<KanbanBoardState> {
 
   void clearError() {
     state = state.copyWith(error: null);
+  }
+
+  Future<void> addTask({
+    required String title,
+    String? description,
+    required String columnId,
+    String? assignee,
+    DateTime? dueDate,
+  }) async {
+    final newTask = Task(
+      id: const Uuid().v4(),
+      title: title,
+      description: description,
+      columnId: columnId,
+      assignee: assignee,
+      dueDate: dueDate,
+    );
+
+    final newTasks = [...state.tasks, newTask];
+    state = state.copyWith(tasks: newTasks);
+
+    try {
+      final localDb = ref.read(taskLocalDataSourceProvider);
+      await localDb.upsertTask(newTask);
+
+      final remoteDb = ref.read(taskRemoteDataSourceProvider);
+      final result = await remoteDb.upsertTask(newTask);
+
+      if (result is Failure) {
+        state = state.copyWith(
+          tasks: state.tasks.where((t) => t.id != newTask.id).toList(),
+          error:
+              'Failed to sync task to remote: ${(result as dynamic).message}',
+        );
+      }
+    } catch (e) {
+      state = state.copyWith(
+        tasks: state.tasks.where((t) => t.id != newTask.id).toList(),
+        error: 'Failed to save task locally.',
+      );
+    }
   }
 }

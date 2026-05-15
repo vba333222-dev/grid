@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:grid_app/src/core/theme/app_theme.dart';
 import 'package:grid_app/src/features/kanban/domain/models/kanban_models.dart';
 
 class GanttRowWidget extends StatelessWidget {
@@ -49,9 +50,9 @@ class GanttRowWidget extends StatelessWidget {
     // Determine Color state mapping (Completed/Overdue logically parsed)
     Color pillColor = theme.colorScheme.primary; // Standard Normal Navy
     if (task.columnId.toLowerCase().contains('done') || task.columnId.toLowerCase().contains('complete')) {
-      pillColor = Colors.green; // Completed task
+      pillColor = AppTheme.success; // Completed task
     } else if (end.isBefore(DateTime.now()) && !task.columnId.toLowerCase().contains('done')) {
-      pillColor = Colors.redAccent; // Overdue
+      pillColor = AppTheme.appError; // Overdue
     }
 
     return Container(
@@ -100,8 +101,8 @@ class GanttRowWidget extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 8),
                 child: Text(
                   task.title,
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: theme.colorScheme.onPrimary,
                     fontSize: 12,
                     fontWeight: FontWeight.w500,
                   ),

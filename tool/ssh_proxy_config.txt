@@ -1,0 +1,26 @@
+# SSH Config for Proxy Rotator
+# Add this to your ~/.ssh/config file
+
+# Proxy Rotator Server
+Host proxy-rotator
+    HostName 100.125.54.116
+    User dec_prx01
+    IdentityFile ~/.ssh/grid_proxy_key
+    IdentitiesOnly yes
+    StrictHostKeyChecking no
+    UserKnownHostsFile ~/.ssh/known_hosts
+
+# Quick commands
+Host proxy-status
+    HostName 100.125.54.116
+    User dec_prx01
+    IdentityFile ~/.ssh/grid_proxy_key
+    RemoteCommand echo "=== Proxy Rotator Status ===" && uptime && echo "" && echo "=== Network Stats ===" && ifconfig && echo "" && echo "=== Modem Status ===" && ls /dev/ttyUSB* 2>/dev/null || echo "Checking modem ports..." && echo "" && echo "=== Memory ===" && free -h
+    RequestTTY no
+
+Host proxy-restart
+    HostName 100.125.54.116
+    User dec_prx01
+    IdentityFile ~/.ssh/grid_proxy_key
+    RemoteCommand sudo systemctl restart proxy-rotator && echo "Proxy service restarted"
+    RequestTTY no

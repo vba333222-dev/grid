@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:grid_app/src/features/kanban/domain/models/kanban_models.dart';
 import 'package:grid_app/src/core/constants/app_icons.dart';
@@ -24,11 +25,11 @@ class TaskCardWidget extends StatelessWidget {
       decoration: BoxDecoration(
         color: theme.colorScheme.surface,
         borderRadius: BorderRadius.circular(8),
-        boxShadow: const [
+        boxShadow: [
           BoxShadow(
-            color: Colors.black12,
+            color: theme.shadowColor,
             blurRadius: 4,
-            offset: Offset(0, 2),
+            offset: const Offset(0, 2),
           ),
         ],
         border: Border.all(color: theme.colorScheme.outlineVariant, width: 1),
@@ -38,19 +39,19 @@ class TaskCardWidget extends StatelessWidget {
         children: [
           Text(
             task.title,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w600,
-              color: Colors.black87,
+              color: theme.colorScheme.onSurface,
             ),
           ),
           if (task.description != null && task.description!.isNotEmpty) ...[
             const SizedBox(height: 6),
             Text(
               task.description!,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
-                color: Colors.black54,
+                color: theme.colorScheme.onSurfaceVariant,
               ),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
@@ -63,6 +64,7 @@ class TaskCardWidget extends StatelessWidget {
               // Field Report Button
               OutlinedButton.icon(
                 onPressed: () {
+                  HapticFeedback.lightImpact();
                   // Route to camera, passing taskId as query param or state
                   // Since camera route was registered without params initially, 
                   // we might pass it via extra object.
@@ -85,11 +87,11 @@ class TaskCardWidget extends StatelessWidget {
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const GridIcon(iconPath: AppIcons.folder, size: 14, color: Colors.black54),
+                    GridIcon(iconPath: AppIcons.folder, size: 14, color: theme.colorScheme.onSurfaceVariant),
                     const SizedBox(width: 4),
                     Text(
-                      '\${task.attachmentCount}',
-                      style: const TextStyle(fontSize: 12, color: Colors.black54, fontWeight: FontWeight.w600),
+                      '${task.attachmentCount}',
+                      style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant, fontWeight: FontWeight.w600),
                     ),
                   ],
                 ),
@@ -101,6 +103,7 @@ class TaskCardWidget extends StatelessWidget {
 
     return Draggable<Task>(
       data: task,
+      onDragStarted: () => HapticFeedback.lightImpact(),
       feedback: Transform.rotate(
         angle: 0.05,
         child: Opacity(

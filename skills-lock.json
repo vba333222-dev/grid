@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "skills": {
+    "livekit-agents": {
+      "source": "livekit/agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/livekit-agents/SKILL.md",
+      "computedHash": "d709ee665f549428810436f97309bfcee237f5ce7801f4c0eecaf6445085f48a"
+    },
+    "supabase-automation": {
+      "source": "C:\\Project\\Grid\\AI_SKILLS",
+      "sourceType": "local",
+      "computedHash": "20326a4d19c1959674b590af6b815a45ae8459d2fa5bdda79319eb645c6ed94a"
+    },
+    "ui-ux-designer": {
+      "source": "C:\\Project\\Grid\\AI_SKILLS",
+      "sourceType": "local",
+      "computedHash": "fdccdfcc9b31cf185402e74d3d94b56709a6d4d2d92a4313d0fbafcca0a6d9a7"
+    },
+    "ui-ux-pro-max": {
+      "source": "C:\\Project\\Grid\\AI_SKILLS",
+      "sourceType": "local",
+      "computedHash": "bfa03a6bae64588e19bc3cfe7049b2fc2c0f926d77cc02f61b1571ccded9e25a"
+    },
+    "uxui-principles": {
+      "source": "C:\\Project\\Grid\\AI_SKILLS",
+      "sourceType": "local",
+      "computedHash": "aced134820a97bff3d18389afff009d3ee329e87716ae83a988fb6e3bd29d8c3"
+    }
+  }
+}
