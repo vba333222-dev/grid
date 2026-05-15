@@ -23,7 +23,10 @@ class DatabaseHelper {
 
     return await openDatabase(
       path,
-      version: 3,
+      version: 4,
+      onConfigure: (db) async {
+        await db.execute('PRAGMA journal_mode=WAL;');
+      },
       onCreate: _onCreate,
       onUpgrade: _onUpgrade,
     );
@@ -44,6 +47,7 @@ class DatabaseHelper {
     ''');
     
     await _createKanbanTables(db);
+    await _createSyncTables(db);
   }
 
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
@@ -54,7 +58,78 @@ class DatabaseHelper {
       await db.execute('ALTER TABLE tasks ADD COLUMN start_date TEXT');
       await db.execute('ALTER TABLE tasks ADD COLUMN due_date TEXT');
     }
+    if (oldVersion < 4) {
+      await _createSyncTables(db);
+    }
   }
+
+  Future<void> _createSyncTables(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS sync_lock (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        acquired_by TEXT NOT NULL,
+        acquired_at INTEGER NOT NULL,
+        expires_at INTEGER NOT NULL
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS sync_queue (
+        id TEXT PRIMARY KEY,
+        operation_type TEXT NOT NULL,
+        entity_name TEXT NOT NULL,
+        entity_id TEXT NOT NULL,
+        payload TEXT NOT NULL,
+        priority INTEGER NOT NULL,
+        status TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL,
+        retry_count INTEGER NOT NULL DEFAULT 0,
+        next_retry_at INTEGER NOT NULL DEFAULT 0,
+        dependency_id TEXT,
+        FOREIGN KEY (dependency_id) REFERENCES sync_queue(id) ON DELETE SET NULL
+      )
+    ''');
+
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_sync_queue_poll 
+      ON sync_queue(status, priority, next_retry_at)
+    ''');
+
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_sync_queue_dependency 
+      ON sync_queue(dependency_id)
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS resumable_uploads (
+        upload_id TEXT PRIMARY KEY,
+        local_file_path TEXT NOT NULL,
+        remote_storage_path TEXT NOT NULL,
+        total_bytes INTEGER NOT NULL,
+        uploaded_bytes INTEGER NOT NULL DEFAULT 0,
+        upload_url TEXT,
+        chunk_size INTEGER NOT NULL DEFAULT 1048576,
+        status TEXT NOT NULL,
+        updated_at INTEGER NOT NULL
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS sync_dead_letters (
+        id TEXT PRIMARY KEY,
+        sync_queue_id TEXT NOT NULL,
+        entity_name TEXT NOT NULL,
+        entity_id TEXT NOT NULL,
+        payload TEXT NOT NULL,
+        error_code TEXT NOT NULL,
+        error_message TEXT NOT NULL,
+        stack_trace TEXT,
+        failed_at INTEGER NOT NULL
+      )
+    ''');
+  }
+
 
   Future<void> _createKanbanTables(Database db) async {
     await db.execute('''
