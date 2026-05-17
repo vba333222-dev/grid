@@ -3,7 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:grid_app/src/core/sync/orchestration/sync_replay_orchestrator.dart';
 import 'package:grid_app/src/core/theme/app_theme.dart';
+import 'package:grid_app/src/core/layout/responsive_layout.dart';
 import 'package:grid_app/src/features/auth/domain/models/app_auth_state.dart';
 import 'package:grid_app/src/features/auth/presentation/providers/auth_provider.dart';
 import 'package:grid_app/src/features/team_management/domain/models/app_user.dart';
@@ -35,10 +37,13 @@ class SettingsProfileScreen extends ConsumerWidget {
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(title: const Text('Profile & Settings')),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          children: [
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 600),
+          child: SingleChildScrollView(
+            padding: adaptivePadding(context),
+            child: Column(
+              children: [
             const SizedBox(height: 16),
             CircleAvatar(
               radius: 48,
@@ -162,6 +167,68 @@ class SettingsProfileScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 32),
 
+            if (currentUser.role == AppRole.admin) ...[
+              Container(
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.surface,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: theme.colorScheme.outlineVariant),
+                ),
+                child: Column(
+                  children: [
+                    ListTile(
+                      leading: Icon(
+                        Icons.replay_circle_filled_outlined,
+                        color: theme.colorScheme.primary,
+                      ),
+                      title: const Text(
+                        'Retry All Dead Letters',
+                        style: TextStyle(fontWeight: FontWeight.w500),
+                      ),
+                      trailing: Icon(
+                        Icons.chevron_right,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                      onTap: () async {
+                        HapticFeedback.lightImpact();
+                        final count = await ref.read(syncReplayOrchestratorProvider).retryAllDeadLetters();
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('Retried $count dead-letter mutation(s).')),
+                          );
+                        }
+                      },
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: const Icon(
+                        Icons.cleaning_services_outlined,
+                        color: AppTheme.appError,
+                      ),
+                      title: const Text(
+                        'Clear Sync Telemetry',
+                        style: TextStyle(fontWeight: FontWeight.w500),
+                      ),
+                      trailing: Icon(
+                        Icons.chevron_right,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                      onTap: () async {
+                        HapticFeedback.lightImpact();
+                        await ref.read(syncReplayOrchestratorProvider).clearTelemetry();
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Sync telemetry cleared.')),
+                          );
+                        }
+                      },
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 32),
+            ],
+
             SizedBox(
               width: double.infinity,
               child: OutlinedButton.icon(
@@ -220,6 +287,8 @@ class SettingsProfileScreen extends ConsumerWidget {
               ),
             ),
           ],
+        ),
+      ),
         ),
       ),
     );

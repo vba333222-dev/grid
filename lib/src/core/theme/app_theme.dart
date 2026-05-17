@@ -28,6 +28,41 @@ class AppTheme {
   static const Color warning = Color(0xFFB45309);
   static const Color info = Color(0xFF1D4ED8);
 
+  // ─── Operational State Colors ───────────────────────────────────────────────
+  static const Color syncPending = Color(0xFFD97706);
+  static const Color syncComplete = Color(0xFF059669);
+  static const Color offline = Color(0xFF6B7280);
+  static const Color degraded = Color(0xFFEA580C);
+
+  // ─── Spacing Scale (8pt grid) ───────────────────────────────────────────────
+  static const double space4 = 4;
+  static const double space8 = 8;
+  static const double space12 = 12;
+  static const double space16 = 16;
+  static const double space20 = 20;
+  static const double space24 = 24;
+  static const double space32 = 32;
+  static const double space48 = 48;
+
+  // ─── Elevation Tiers ────────────────────────────────────────────────────────
+  static const double elevFlat = 0;
+  static const double elevLow = 1;
+  static const double elevMedium = 4;
+  static const double elevHigh = 8;
+
+  // ─── Animation Durations ────────────────────────────────────────────────────
+  static const Duration animFast = Duration(milliseconds: 150);
+  static const Duration animNormal = Duration(milliseconds: 250);
+  static const Duration animSlow = Duration(milliseconds: 400);
+
+  // ─── Touch Targets ──────────────────────────────────────────────────────────
+  static const double minTouchTarget = 48.0;
+
+  // ─── Responsive Layout ─────────────────────────────────────────────────────
+  static const double navRailWidth = 72.0;
+  static const double sidePanelMinWidth = 260.0;
+  static const double sidePanelMaxWidth = 360.0;
+
   static ThemeData get lightTheme {
     final baseTextTheme = ThemeData.light().textTheme;
 

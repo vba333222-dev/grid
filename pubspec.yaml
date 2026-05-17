@@ -41,12 +41,23 @@ dependencies:
   flutter_map: ^7.0.2
   latlong2: ^0.9.1
   geolocator: ^13.0.2
+  workmanager: ^0.9.0+3
+  http: ^1.2.0
+  crypto: ^3.0.6
+  sentry_flutter: ^8.5.0
+  datadog_flutter_plugin: ^2.5.0
+  sqlcipher_flutter_libs: ^0.7.0
+  flutter_dotenv: ^5.1.0
+
+dependency_overrides:
+  jni_flutter: 1.0.0
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
   flutter_launcher_icons: ^0.14.3
+  sqflite_common_ffi: ^2.4.0
 
 flutter:
   uses-material-design: true

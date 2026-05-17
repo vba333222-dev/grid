@@ -11,7 +11,7 @@ void main() async {
         database: 'postgres',
         username: 'postgres',
         password: 'zdzlsHtWUbBY9Jfe',
-        port: 5432,
+        port: 6543,
       ),
       settings: ConnectionSettings(sslMode: SslMode.require),
     );
@@ -38,7 +38,57 @@ void main() async {
             await connection.execute(st);
           } catch (e2) {
             // ignore: avoid_print
-            print('Gagal execute blok: \n\$st\nError: \$e2');
+            print('Gagal execute blok: \n$st\nError: $e2');
+          }
+        }
+      }
+    }
+
+    // ignore: avoid_print
+    print('Membaca skema dari file sql security...');
+    final file2 = File(
+      r'c:\Project\Grid\supabase\migrations\20260516000000_security_foundation_audit.sql',
+    );
+    final sql2 = await file2.readAsString();
+    try {
+      await connection.execute(sql2);
+    } catch (e) {
+      // ignore: avoid_print
+      print('Fallback split security:');
+      final statements = sql2.split(';');
+      for (var stmt in statements) {
+        final st = stmt.trim();
+        if (st.isNotEmpty) {
+          try {
+            await connection.execute(st);
+          } catch (e2) {
+            // ignore: avoid_print
+            print('Gagal execute blok security: \n$st\nError: $e2');
+          }
+        }
+      }
+    }
+
+    // ignore: avoid_print
+    print('Membaca skema dari file sql expense_geolocation...');
+    final file3 = File(
+      r'c:\Project\Grid\supabase\migrations\20260517000000_add_expense_geolocation.sql',
+    );
+    final sql3 = await file3.readAsString();
+    try {
+      await connection.execute(sql3);
+    } catch (e) {
+      // ignore: avoid_print
+      print('Fallback split expense_geolocation:');
+      final statements = sql3.split(';');
+      for (var stmt in statements) {
+        final st = stmt.trim();
+        if (st.isNotEmpty) {
+          try {
+            await connection.execute(st);
+          } catch (e2) {
+            // ignore: avoid_print
+            print('Gagal execute blok expense_geolocation: \n$st\nError: $e2');
           }
         }
       }

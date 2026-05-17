@@ -663,13 +663,545 @@ The user experience should feel:
 - efficient
 - trustworthy
 
-The best enterprise software often feels invisible.
+# 18. OPERATIONAL UI/UX OPTIMIZATION
 
-Users should focus on:
-- operations
-- coordination
-- execution
+This application is not a casual productivity app.
 
-not on fighting the interface itself.
+This is a realtime operational coordination platform operating under:
+- unstable network conditions
+- field mobility
+- background synchronization
+- realtime reconciliation
+- high-frequency state updates
+- multitasking workflows
 
-That alone already makes the product better than half the SaaS market.
+The UI/UX system must optimize:
+- operational speed
+- cognitive clarity
+- low-latency perception
+- field reliability
+- realtime readability
+- high-density interaction
+
+---
+
+# 18.1 REALTIME UX PRINCIPLES
+
+Realtime systems must feel:
+- responsive
+- stable
+- trustworthy
+
+Even under:
+- websocket reconnects
+- offline replay
+- delayed synchronization
+- network degradation
+
+The user must NEVER feel:
+- confused
+- uncertain
+- desynchronized
+
+---
+
+# 18.2 OFFLINE-FIRST UX RULES
+
+Offline behavior must be visible but non-alarming.
+
+Users should clearly understand:
+- what is synced
+- what is pending
+- what failed
+- what is replaying
+
+WITHOUT:
+- aggressive warnings
+- scary dialogs
+- technical terminology
+
+Preferred indicators:
+- subtle status chips
+- muted icons
+- inline synchronization states
+
+Avoid:
+- blocking popups
+- fullscreen offline errors
+- excessive retry prompts
+
+---
+
+# 18.3 PERCEIVED PERFORMANCE UX
+
+Perceived speed is critical.
+
+Even when:
+- replay queue active
+- websocket reconnecting
+- uploads pending
+- map hydrating
+- gantt recalculating
+
+UI must feel:
+- responsive
+- fluid
+- operational
+
+Implementation guidance:
+- optimistic rendering
+- progressive hydration
+- skeleton loading
+- incremental rendering
+- lazy widget construction
+- virtualized lists
+- deferred heavy calculations
+
+Avoid:
+- UI freezes
+- blocking loaders
+- sudden layout shifts
+- full-screen spinners
+
+---
+
+# 19. KANBAN BOARD UX OPTIMIZATION
+
+# Goals
+
+Kanban must feel:
+- fast
+- tactile
+- operationally dense
+- scalable
+
+Even with:
+- hundreds of tasks
+- realtime updates
+- offline mutations
+
+---
+
+# 19.1 DRAG & DROP UX
+
+Requirements:
+- smooth drag physics
+- low-latency feedback
+- immediate optimistic movement
+- subtle haptic feedback
+
+Card movement must:
+- animate quickly
+- avoid exaggerated transitions
+- preserve context visibility
+
+Avoid:
+- slow easing
+- long animations
+- oversized drag previews
+
+---
+
+# 19.2 REALTIME UPDATE HANDLING
+
+Realtime task movement must:
+- avoid visual jumping
+- avoid board reflow chaos
+- preserve scroll position
+
+Incoming realtime updates should:
+- animate subtly
+- preserve user focus
+- avoid interrupting active gestures
+
+---
+
+# 19.3 LARGE BOARD SCALABILITY
+
+Support:
+- large task volume
+- multiple columns
+- high-frequency updates
+
+Requirements:
+- virtualized task rendering
+- lazy column hydration
+- pagination where necessary
+- render isolation per column
+
+Avoid:
+- rebuilding entire board
+- nested scroll lag
+- frame drops during drag
+
+---
+
+# 20. GANTT CHART UX OPTIMIZATION
+
+# Core Problem
+
+Gantt charts become unusable on mobile when:
+- overloaded
+- too zoomed out
+- horizontally chaotic
+
+This system must prioritize:
+- operational readability
+- touch precision
+- timeline clarity
+
+---
+
+# 20.1 MOBILE GANTT STRATEGY
+
+Requirements:
+- pinch zoom
+- adaptive timeline density
+- sticky task labels
+- horizontal scroll inertia
+- smooth drag handles
+
+Task bars must remain:
+- readable
+- selectable
+- touch-friendly
+
+---
+
+# 20.2 TIMELINE VISUALIZATION
+
+Use:
+- subtle grid lines
+- muted dependency lines
+- clear progress indicators
+
+Avoid:
+- excessive chart decoration
+- rainbow task colors
+- overloaded timeline visuals
+
+---
+
+# 20.3 REALTIME GANTT UPDATES
+
+Realtime changes must:
+- animate minimally
+- preserve viewport
+- avoid timeline jumps
+
+Conflict/replay states should display:
+- subtle pending indicators
+- lightweight sync states
+
+---
+
+# 21. MAP & GEOLOCATION UX
+
+Maps are operational tools.
+
+NOT decorative dashboard elements.
+
+---
+
+# 21.1 MAP PERFORMANCE
+
+Requirements:
+- marker clustering
+- viewport-based rendering
+- lazy marker hydration
+- movement interpolation
+- reduced redraw frequency
+
+Avoid:
+- rendering all markers simultaneously
+- unnecessary animations
+- map repaint storms
+
+---
+
+# 21.2 FIELD VISIBILITY
+
+Map readability outdoors is critical.
+
+Requirements:
+- high contrast markers
+- large touch targets
+- clear worker differentiation
+- readable movement trails
+
+Avoid:
+- tiny markers
+- low-contrast overlays
+- overloaded legend systems
+
+---
+
+# 21.3 GPS UX
+
+Users must clearly understand:
+- active tracking
+- degraded GPS quality
+- offline location buffering
+- reconnect synchronization
+
+Use:
+- subtle GPS quality indicators
+- lightweight status chips
+- muted operational alerts
+
+---
+
+# 22. TASK LIST UX OPTIMIZATION
+
+Task lists are the operational backbone.
+
+They must optimize:
+- scanning speed
+- action speed
+- information density
+
+---
+
+# 22.1 TASK CARD HIERARCHY
+
+Priority order:
+1. Status
+2. Task Name
+3. Deadline
+4. Assigned User
+5. Sync State
+6. Attachments
+7. Activity Indicators
+
+Avoid:
+- oversized cards
+- excessive whitespace
+- decorative metadata
+
+---
+
+# 22.2 QUICK ACTIONS
+
+Support:
+- swipe actions
+- inline completion
+- fast reassignment
+- quick upload access
+- quick evidence capture
+
+Primary operational workflows should require:
+- minimal taps
+- minimal navigation depth
+
+---
+
+# 23. VOICE CALL UX
+
+Voice calls are operational communication tools.
+
+NOT social-media communication interfaces.
+
+---
+
+# 23.1 CALL SCREEN
+
+Prioritize:
+- connection clarity
+- participant visibility
+- low-latency perception
+- reconnection transparency
+
+Display:
+- signal quality
+- reconnect state
+- mute state
+- active speaker
+
+Avoid:
+- decorative call screens
+- oversized avatars
+- entertainment-style layouts
+
+---
+
+# 23.2 BACKGROUND CALL UX
+
+When minimized:
+- persistent floating controls
+- quick mute access
+- reconnect indicators
+- low-distraction overlays
+
+---
+
+# 24. VIDEO CALL UX
+
+# Core Goal
+
+Maintain communication clarity under unstable mobile networks.
+
+---
+
+# 24.1 ADAPTIVE LAYOUTS
+
+Support:
+- grid layout
+- active speaker mode
+- compact participant mode
+- low-bandwidth mode
+
+Requirements:
+- responsive landscape handling
+- tablet optimization
+- reconnect-safe UI states
+
+---
+
+# 24.2 LOW BANDWIDTH UX
+
+When network degrades:
+- reduce visual complexity
+- prioritize audio continuity
+- gracefully downgrade video quality
+
+Users must understand:
+- degraded quality
+- reconnect attempts
+- participant connectivity
+
+WITHOUT panic-inducing alerts.
+
+---
+
+# 25. EXPENSE TRACKING UX
+
+Financial workflows must feel:
+- trustworthy
+- clear
+- auditable
+
+---
+
+# 25.1 RECEIPT UX
+
+Requirements:
+- fast capture
+- preview before upload
+- upload progress visibility
+- retry transparency
+
+Avoid:
+- confusing attachment flows
+- hidden upload failures
+
+---
+
+# 25.2 APPROVAL FLOW UX
+
+Users must instantly understand:
+- pending approvals
+- rejected expenses
+- approved state
+- replay state
+
+Use:
+- status chips
+- timeline audit entries
+- lightweight approval history
+
+---
+
+# 26. GLOBAL PERFORMANCE UX
+
+# Core Rule
+
+Never allow realtime systems to visually overwhelm the user.
+
+---
+
+# 26.1 LOADING STATES
+
+Use:
+- skeleton loaders
+- progressive hydration
+- partial rendering
+
+Avoid:
+- fullscreen loading blockers
+- repeated loading flashes
+- layout jumping
+
+---
+
+# 26.2 ERROR STATES
+
+Operational software must fail gracefully.
+
+Errors should:
+- remain calm
+- remain actionable
+- avoid technical jargon
+
+Preferred tone:
+- informative
+- operational
+- solution-oriented
+
+Avoid:
+- panic dialogs
+- stack traces
+- aggressive warnings
+
+---
+
+# 26.3 RECONNECT UX
+
+Realtime reconnect behavior must feel:
+- stable
+- predictable
+- controlled
+
+Users should see:
+- subtle reconnect indicators
+- pending sync visibility
+- replay progress only when relevant
+
+Avoid:
+- excessive reconnect notifications
+- flashing banners
+- noisy sync animations
+
+---
+
+# 27. TABLET & LANDSCAPE UX
+
+This platform will often be used:
+- in vehicles
+- in field offices
+- on tablets
+- in landscape orientation
+
+Requirements:
+- responsive panel layouts
+- adaptive navigation rails
+- split-view optimization
+- persistent operational side panels
+
+---
+
+# 28. FINAL OPERATIONAL EXPERIENCE GOAL
+
+The system should feel:
+
+- calm under pressure
+- operationally reliable
+- fast under unstable networks
+- readable under outdoor conditions
+- trustworthy during synchronization
+- efficient during multitasking
+
+The user should feel:
+"I can manage operations confidently."
+
+NOT:
+"I am fighting a realtime distributed system disguised as a mobile app."
