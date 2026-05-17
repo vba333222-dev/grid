@@ -1,17 +1,29 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:grid_app/src/core/theme/app_theme.dart';
+import 'package:grid_app/src/core/layout/responsive_layout.dart';
 import 'package:grid_app/src/features/dashboard/presentation/widgets/stat_card_widget.dart';
 import 'package:grid_app/src/features/dashboard/presentation/widgets/velocity_chart_widget.dart';
 import 'package:grid_app/src/core/constants/app_icons.dart';
 import 'package:grid_app/src/shared/widgets/grid_icon.dart';
+import 'package:grid_app/src/shared/widgets/live_connection_indicator.dart';
+import 'package:grid_app/src/shared/widgets/operational_visibility_widgets.dart';
 
-class AnalyticsDashboardScreen extends StatelessWidget {
+/// Executive dashboard with responsive grid layout:
+/// - Phone portrait: 2-column stat grid
+/// - Phone landscape: 3-column stat grid
+/// - Tablet: 3-column stat grid, chart beside activity
+/// - Desktop: 4-column stat grid, split layout
+class AnalyticsDashboardScreen extends ConsumerWidget {
   const AnalyticsDashboardScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final columns = adaptiveGridColumns(context);
+    final padding = adaptivePadding(context);
+    final isWide = Breakpoints.isTabletOrLarger(context);
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
@@ -23,9 +35,20 @@ class AnalyticsDashboardScreen extends StatelessWidget {
               color: theme.colorScheme.primary,
             ),
             const SizedBox(width: 12),
-            const Text('Executive Dashboard'),
+            Text(
+              'Executive Dashboard',
+              style: TextStyle(
+                fontSize: adaptiveFontSize(context, base: 18),
+              ),
+            ),
           ],
         ),
+        actions: const [
+          LiveConnectionIndicator(showLabel: true),
+          SizedBox(width: 8),
+          QueueBacklogChip(),
+          SizedBox(width: 16),
+        ],
       ),
       body: RefreshIndicator(
         onRefresh: () async {
@@ -34,17 +57,21 @@ class AnalyticsDashboardScreen extends StatelessWidget {
         },
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(16.0),
+          padding: padding,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              // ─── Stat Cards Grid (responsive columns) ──────────
               GridView.count(
-                crossAxisCount: 2,
+                crossAxisCount: columns,
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
-                mainAxisSpacing: 16,
-                crossAxisSpacing: 16,
-                childAspectRatio: 1.5,
+                mainAxisSpacing: responsiveValue<double>(context,
+                    phone: 12, tablet: 16),
+                crossAxisSpacing: responsiveValue<double>(context,
+                    phone: 12, tablet: 16),
+                childAspectRatio: responsiveValue<double>(context,
+                    phone: 1.4, tablet: 1.6, desktop: 1.8),
                 children: [
                   StatCardWidget(
                     title: 'Active Projects',
@@ -80,55 +107,105 @@ class AnalyticsDashboardScreen extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 32),
 
-              const VelocityChartWidget(),
+              SizedBox(height: responsiveValue<double>(context,
+                  phone: 24, tablet: 32)),
 
-              const SizedBox(height: 32),
-
-              Text(
-                'Recent Activity',
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
-                  color: theme.colorScheme.onSurface,
-                ),
-              ),
-              const SizedBox(height: 16),
-              _buildActivityItem(
-                context,
-                'Field Report Uploaded',
-                '2 hours ago',
-                AppIcons.camera,
-              ),
-              _buildActivityItem(
-                context,
-                'Task "Foundation Pour" moved to Review',
-                '4 hours ago',
-                AppIcons.task,
-              ),
-              _buildActivityItem(
-                context,
-                'New Project "Skyline Tower" created',
-                '1 day ago',
-                AppIcons.projectIdea,
-              ),
+              // ─── Chart + Activity (split on tablet) ────────────
+              if (isWide)
+                // Tablet/Desktop: side-by-side
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Expanded(
+                        flex: 3,
+                        child: VelocityChartWidget(),
+                      ),
+                      const SizedBox(width: 24),
+                      Expanded(
+                        flex: 2,
+                        child: _ActivitySection(theme: theme),
+                      ),
+                    ],
+                  ),
+                )
+              else ...[
+                // Phone: stacked
+                const VelocityChartWidget(),
+                const SizedBox(height: 32),
+                _ActivitySection(theme: theme),
+              ],
             ],
           ),
         ),
       ),
     );
   }
+}
 
-  Widget _buildActivityItem(
-    BuildContext context,
-    String title,
-    String time,
-    String icon,
-  ) {
-    final theme = Theme.of(context);
+// ─── Activity Section ────────────────────────────────────────────────────────
+
+class _ActivitySection extends StatelessWidget {
+  const _ActivitySection({required this.theme});
+  final ThemeData theme;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Recent Activity',
+          style: theme.textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w600,
+            color: theme.colorScheme.onSurface,
+            fontSize: adaptiveFontSize(context, base: 16),
+          ),
+        ),
+        const SizedBox(height: 16),
+        _ActivityItem(
+          title: 'Field Report Uploaded',
+          time: '2 hours ago',
+          icon: AppIcons.camera,
+          theme: theme,
+        ),
+        _ActivityItem(
+          title: 'Task "Foundation Pour" moved to Review',
+          time: '4 hours ago',
+          icon: AppIcons.task,
+          theme: theme,
+        ),
+        _ActivityItem(
+          title: 'New Project "Skyline Tower" created',
+          time: '1 day ago',
+          icon: AppIcons.projectIdea,
+          theme: theme,
+        ),
+      ],
+    );
+  }
+}
+
+class _ActivityItem extends StatelessWidget {
+  const _ActivityItem({
+    required this.title,
+    required this.time,
+    required this.icon,
+    required this.theme,
+  });
+
+  final String title;
+  final String time;
+  final String icon;
+  final ThemeData theme;
+
+  @override
+  Widget build(BuildContext context) {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.all(responsiveValue<double>(context,
+          phone: 14, tablet: 16)),
       decoration: BoxDecoration(
         color: theme.colorScheme.surface,
         borderRadius: BorderRadius.circular(8),
@@ -158,6 +235,7 @@ class AnalyticsDashboardScreen extends StatelessWidget {
                   style: TextStyle(
                     fontWeight: FontWeight.w500,
                     color: theme.colorScheme.onSurface,
+                    fontSize: adaptiveFontSize(context, base: 14),
                   ),
                 ),
                 const SizedBox(height: 4),

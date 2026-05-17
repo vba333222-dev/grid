@@ -3,7 +3,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:workmanager/workmanager.dart';
 import '../sync_engine.dart';
-import '../../local_db/database_helper.dart';
+import '../observability/field_validation_instrumentation.dart';
+import '../geolocation/geolocation_service.dart';
 
 @pragma('vm:entry-point')
 void callbackDispatcher() {
@@ -16,19 +17,35 @@ void callbackDispatcher() {
     try {
       WidgetsFlutterBinding.ensureInitialized();
       
+      if (taskName == BackgroundSyncManager.pruneTaskName) {
+        final fieldInstrumentation = container.read(fieldValidationInstrumentationProvider);
+        await fieldInstrumentation.pruneTelemetry();
+        debugPrint('SyncWorker: Periodic telemetry pruning completed successfully.');
+        return Future.value(true);
+      }
+
+      if (taskName == BackgroundSyncManager.geolocationTaskName) {
+        final geolocationService = container.read(geolocationServiceProvider);
+        await geolocationService.recordCurrentPosition(isBackground: true);
+        await geolocationService.syncPendingGeolocationEntries();
+        debugPrint('SyncWorker: Periodic geolocation tracking completed successfully.');
+        return Future.value(true);
+      }
+
       // 2. Isolate-safe SQLite access & Resolve SyncEngine via ProviderContainer
-      syncEngine = await container.read(syncEngineProvider.future);
+      final engine = await container.read(syncEngineProvider.future);
+      syncEngine = engine;
       
       // 3. Background replay ownership safety & Replay wake consistency
       // Start background lease polling to establish single replay ownership in this isolate
-      final pollingStarted = await syncEngine.startBackgroundLeasePolling();
+      final pollingStarted = await engine.startBackgroundLeasePolling();
       if (!pollingStarted) {
         debugPrint('SyncWorker: Failed to acquire replay ownership lease. Another worker may be active.');
         return Future.value(false);
       }
 
       // 4. Execute sync loop with process death recovery & replay persistence across isolate restarts
-      final success = await syncEngine.processQueue();
+      final success = await engine.processQueue();
       
       return success ? Future.value(true) : Future.value(false);
     } catch (e, stack) {
@@ -53,6 +70,8 @@ void callbackDispatcher() {
 /// Helper managing background synchronization task scheduling via native WorkManager.
 class BackgroundSyncManager {
   static const String _syncTaskName = 'com.grid.app.sync.worker';
+  static const String pruneTaskName = 'com.grid.app.telemetry.prune';
+  static const String geolocationTaskName = 'com.grid.app.geolocation.worker';
 
   static Future<void> initialize() async {
     await Workmanager().initialize(
@@ -69,6 +88,32 @@ class BackgroundSyncManager {
       constraints: Constraints(
         networkType: NetworkType.connected,
         requiresBatteryNotLow: true,
+      ),
+      existingWorkPolicy: ExistingWorkPolicy.keep,
+    );
+  }
+
+  static Future<void> registerPeriodicTelemetryPruning() async {
+    await Workmanager().registerPeriodicTask(
+      pruneTaskName,
+      pruneTaskName,
+      frequency: const Duration(hours: 24),
+      constraints: Constraints(
+        networkType: NetworkType.connected,
+        requiresBatteryNotLow: true,
+      ),
+      existingWorkPolicy: ExistingWorkPolicy.keep,
+    );
+  }
+
+  static Future<void> registerPeriodicGeolocationTracking() async {
+    await Workmanager().registerPeriodicTask(
+      geolocationTaskName,
+      geolocationTaskName,
+      frequency: const Duration(minutes: 15),
+      constraints: Constraints(
+        networkType: NetworkType.not_required,
+        requiresBatteryNotLow: false, // Battery-aware logic handles throttling internally
       ),
       existingWorkPolicy: ExistingWorkPolicy.keep,
     );

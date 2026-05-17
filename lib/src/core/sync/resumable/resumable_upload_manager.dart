@@ -5,6 +5,8 @@ import 'dart:math';
 import 'package:http/http.dart' as http;
 import 'package:uuid/uuid.dart';
 
+import '../observability/field_validation_instrumentation.dart';
+
 /// Subsystem managing chunked resumable binary uploads (TUS / Supabase Storage)
 /// for large field attachments, preserving byte offsets locally to survive network drops.
 /// Hardened for offline-first durability, crash recovery, corruption detection,
@@ -14,6 +16,7 @@ class ResumableUploadManager {
   final http.Client _httpClient;
   final int maxRetries;
   final int leaseDurationMs;
+  final FieldValidationInstrumentationService? fieldInstrumentation;
   static const int _defaultChunkSize = 1024 * 1024; // 1MB
 
   ResumableUploadManager(
@@ -21,6 +24,7 @@ class ResumableUploadManager {
     this._httpClient, {
     this.maxRetries = 5,
     this.leaseDurationMs = 30000,
+    this.fieldInstrumentation,
   });
 
   /// Processes all pending resumable uploads adhering to retry state machine.
@@ -177,6 +181,7 @@ class ResumableUploadManager {
         if (isShuttingDown != null && isShuttingDown()) {
           await raf?.close();
           raf = null;
+          fieldInstrumentation?.recordUploadInterruption(uploadId, 'ISOLATE_SHUTDOWN', uploadedBytes, totalBytes);
           await _recordTelemetry('UPLOAD_ABORTED_SHUTDOWN', uploadId, 'Upload aborted cleanly due to isolate shutdown.');
           return false;
         }
@@ -288,6 +293,7 @@ class ResumableUploadManager {
       await raf?.close();
       raf = null;
       debugPrint('Resumable upload failed for $uploadId: $e\n$stack');
+      fieldInstrumentation?.recordUploadInterruption(uploadId, e.toString(), uploadedBytes, totalBytes);
       await _handleUploadFailure(uploadId, e, stack, retryCount);
       return false;
     }

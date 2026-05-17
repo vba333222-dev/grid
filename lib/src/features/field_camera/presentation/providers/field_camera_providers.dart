@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:grid_app/src/features/field_camera/data/services/location_service.dart';
 import 'package:grid_app/src/features/field_camera/data/services/watermark_service.dart';
 import 'package:grid_app/src/features/field_camera/domain/models/captured_media.dart';
+import 'package:grid_app/src/core/sync/geolocation/geolocation_service.dart';
 
 // ─── Service Providers ────────────────────────────────────────
 final locationServiceProvider = Provider<LocationService>((_) => LocationService());
@@ -133,11 +134,15 @@ class CaptureNotifier extends Notifier<CaptureState> {
       // 1. Take picture.
       final xFile = await controller.takePicture();
 
-      // 2. Fetch GPS coordinates.
+      // 2. Fetch GPS coordinates and ensure durable geolocation tracking.
+      final geolocationService = ref.read(geolocationServiceProvider);
+      await geolocationService.recordCurrentPosition(isBackground: false);
+      final latestGeo = await geolocationService.getLatestPositionMetadata();
+
       final locationService = ref.read(locationServiceProvider);
       final position = await locationService.getCurrentPosition();
-      final lat = position?.latitude ?? 0.0;
-      final lon = position?.longitude ?? 0.0;
+      final lat = position?.latitude ?? latestGeo?.latitude ?? 0.0;
+      final lon = position?.longitude ?? latestGeo?.longitude ?? 0.0;
 
       // 3. Prepare output path.
       final now = DateTime.now();

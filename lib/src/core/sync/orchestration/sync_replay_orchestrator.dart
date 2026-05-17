@@ -19,6 +19,7 @@ abstract class SyncReplayOrchestrator {
   Future<bool> processOutboxQueue({required Future<bool> Function(MutationContext) syncDispatcher});
   Duration calculateBackoff(int attempt);
   Future<int> retryAllDeadLetters();
+  Future<bool> retrySingleDeadLetter(String deadLetterId);
   Future<void> clearTelemetry({DateTime? before});
 }
 
@@ -132,6 +133,11 @@ class SyncReplayOrchestratorImpl implements SyncReplayOrchestrator {
   @override
   Future<int> retryAllDeadLetters() async {
     return await _outboxEngine.retryAllDeadLetters();
+  }
+
+  @override
+  Future<bool> retrySingleDeadLetter(String deadLetterId) async {
+    return await _outboxEngine.retrySingleDeadLetter(deadLetterId);
   }
 
   @override

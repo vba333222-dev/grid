@@ -23,7 +23,7 @@ class DatabaseHelper {
 
     return await openDatabase(
       path,
-      version: 9,
+      version: 11,
       onConfigure: (db) async {
         await db.execute('PRAGMA journal_mode=WAL;');
       },
@@ -48,6 +48,8 @@ class DatabaseHelper {
     
     await _createKanbanTables(db);
     await _createSyncTables(db);
+    await _createGeolocationTables(db);
+    await _createExpenseTables(db);
   }
 
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
@@ -121,6 +123,98 @@ class DatabaseHelper {
         )
       ''');
     }
+    if (oldVersion < 10) {
+      await _createGeolocationTables(db);
+    }
+    if (oldVersion < 11) {
+      await _createExpenseTables(db);
+    }
+  }
+
+  Future<void> _createGeolocationTables(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS geolocation_tracking (
+        id TEXT PRIMARY KEY,
+        latitude REAL NOT NULL,
+        longitude REAL NOT NULL,
+        altitude REAL NOT NULL DEFAULT 0.0,
+        accuracy REAL NOT NULL DEFAULT 0.0,
+        speed REAL NOT NULL DEFAULT 0.0,
+        heading REAL NOT NULL DEFAULT 0.0,
+        timestamp INTEGER NOT NULL,
+        is_synced INTEGER NOT NULL DEFAULT 0,
+        sync_mutation_id TEXT,
+        battery_level REAL NOT NULL DEFAULT 1.0,
+        tracking_mode TEXT NOT NULL DEFAULT 'ACTIVE'
+      )
+    ''');
+
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_geolocation_sync 
+      ON geolocation_tracking(is_synced, timestamp)
+    ''');
+
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_geolocation_timestamp 
+      ON geolocation_tracking(timestamp)
+    ''');
+  }
+
+  Future<void> _createExpenseTables(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS expenses (
+        id TEXT PRIMARY KEY,
+        title TEXT NOT NULL,
+        description TEXT,
+        amount REAL NOT NULL,
+        currency TEXT NOT NULL DEFAULT 'USD',
+        category TEXT NOT NULL DEFAULT 'MISCELLANEOUS',
+        approval_status TEXT NOT NULL DEFAULT 'DRAFT',
+        expense_date INTEGER NOT NULL,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL,
+        receipt_path TEXT,
+        receipt_upload_id TEXT,
+        receipt_remote_url TEXT,
+        latitude REAL,
+        longitude REAL,
+        project_id TEXT,
+        task_id TEXT,
+        is_synced INTEGER NOT NULL DEFAULT 0,
+        sync_mutation_id TEXT,
+        rejection_reason TEXT,
+        version INTEGER NOT NULL DEFAULT 1
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS expense_audit_log (
+        id TEXT PRIMARY KEY,
+        expense_id TEXT NOT NULL,
+        action TEXT NOT NULL,
+        field_changed TEXT,
+        previous_value TEXT,
+        new_value TEXT,
+        performed_at INTEGER NOT NULL,
+        performed_by TEXT NOT NULL DEFAULT 'local_user',
+        FOREIGN KEY (expense_id) REFERENCES expenses(id) ON DELETE CASCADE
+      )
+    ''');
+
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_expenses_sync
+      ON expenses(is_synced, updated_at)
+    ''');
+
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_expenses_approval
+      ON expenses(approval_status, updated_at)
+    ''');
+
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_expense_audit_expense
+      ON expense_audit_log(expense_id, performed_at)
+    ''');
   }
 
   Future<void> _createSyncTables(Database db) async {
@@ -341,6 +435,93 @@ class DatabaseHelper {
     return Sqflite.firstIntValue(result) ?? 0;
   }
 
+  // ─── Geolocation Tracking Operations ───────────────────────────────────────
+
+  /// Insert or update a geolocation entry.
+  Future<int> insertGeolocationEntry(Map<String, dynamic> entry) async {
+    final db = await database;
+    return await db.insert('geolocation_tracking', entry, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  /// Get unsynced geolocation entries.
+  Future<List<Map<String, dynamic>>> getUnsyncedGeolocations({int limit = 50}) async {
+    final db = await database;
+    return await db.query(
+      'geolocation_tracking',
+      where: 'is_synced = ?',
+      whereArgs: [0],
+      orderBy: 'timestamp ASC',
+      limit: limit,
+    );
+  }
+
+  /// Mark a geolocation entry as synced.
+  Future<int> markGeolocationSynced(String id, {String? mutationId}) async {
+    final db = await database;
+    final values = <String, dynamic>{'is_synced': 1};
+    if (mutationId != null) {
+      values['sync_mutation_id'] = mutationId;
+    }
+    return await db.update(
+      'geolocation_tracking',
+      values,
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+
+  /// Get the latest recorded geolocation.
+  Future<Map<String, dynamic>?> getLatestGeolocation() async {
+    final db = await database;
+    final rows = await db.query(
+      'geolocation_tracking',
+      orderBy: 'timestamp DESC',
+      limit: 1,
+    );
+    if (rows.isNotEmpty) return rows.first;
+    return null;
+  }
+
+  /// Get geolocations within a specific time window for map hydration.
+  Future<List<Map<String, dynamic>>> getGeolocationsForMap({
+    required int startTimeMs,
+    required int endTimeMs,
+  }) async {
+    final db = await database;
+    return await db.query(
+      'geolocation_tracking',
+      where: 'timestamp >= ? AND timestamp <= ?',
+      whereArgs: [startTimeMs, endTimeMs],
+      orderBy: 'timestamp ASC',
+    );
+  }
+
+  /// Get the closest geolocation to a given timestamp.
+  Future<Map<String, dynamic>?> getClosestGeolocation(int targetTimestampMs, {int maxDiffMs = 300000}) async {
+    final db = await database;
+    final rows = await db.query(
+      'geolocation_tracking',
+      where: 'timestamp >= ? AND timestamp <= ?',
+      whereArgs: [targetTimestampMs - maxDiffMs, targetTimestampMs + maxDiffMs],
+    );
+
+    if (rows.isEmpty) return null;
+
+    Map<String, dynamic>? closest;
+    int minDiff = maxDiffMs + 1;
+
+    for (final row in rows) {
+      final ts = row['timestamp'] as int;
+      final diff = (ts - targetTimestampMs).abs();
+      if (diff < minDiff) {
+        minDiff = diff;
+        closest = row;
+      }
+    }
+
+    return closest;
+  }
+
   /// Close the database and reset the singleton instance.
   /// Used for simulating app crashes and process restarts in chaos testing.
   Future<void> close() async {
@@ -350,3 +531,4 @@ class DatabaseHelper {
     }
   }
 }
+

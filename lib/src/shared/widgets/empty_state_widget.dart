@@ -97,8 +97,8 @@ class _SkeletonLoaderState extends State<SkeletonLoader>
       vsync: this,
     )..repeat();
     _animation = Tween<double>(
-      begin: 0.3,
-      end: 0.7,
+      begin: 0.04,
+      end: 0.12,
     ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeInOut));
   }
 

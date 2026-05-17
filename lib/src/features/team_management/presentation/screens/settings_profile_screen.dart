@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import 'package:grid_app/src/core/sync/orchestration/sync_replay_orchestrator.dart';
 import 'package:grid_app/src/core/theme/app_theme.dart';
+import 'package:grid_app/src/core/layout/responsive_layout.dart';
 import 'package:grid_app/src/features/auth/domain/models/app_auth_state.dart';
 import 'package:grid_app/src/features/auth/presentation/providers/auth_provider.dart';
 import 'package:grid_app/src/features/team_management/domain/models/app_user.dart';
@@ -36,10 +37,13 @@ class SettingsProfileScreen extends ConsumerWidget {
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(title: const Text('Profile & Settings')),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          children: [
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 600),
+          child: SingleChildScrollView(
+            padding: adaptivePadding(context),
+            child: Column(
+              children: [
             const SizedBox(height: 16),
             CircleAvatar(
               radius: 48,
@@ -283,6 +287,8 @@ class SettingsProfileScreen extends ConsumerWidget {
               ),
             ),
           ],
+        ),
+      ),
         ),
       ),
     );

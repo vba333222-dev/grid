@@ -10,6 +10,7 @@ import 'package:uuid/uuid.dart';
 import '../local_db/database_helper.dart';
 import 'concurrency/entity_concurrency_guard.dart';
 import 'concurrency/sync_mutex.dart';
+import 'observability/field_validation_instrumentation.dart';
 import 'orchestration/mutation_context.dart';
 import 'resumable/resumable_upload_manager.dart';
 
@@ -17,7 +18,8 @@ final syncEngineProvider = FutureProvider<SyncEngine>((ref) async {
   final dbHelper = DatabaseHelper.instance;
   final db = await dbHelper.database;
   final concurrencyGuard = ref.watch(entityConcurrencyGuardProvider);
-  final engine = SyncEngine(db, concurrencyGuard: concurrencyGuard);
+  final fieldInstrumentation = ref.watch(fieldValidationInstrumentationProvider);
+  final engine = SyncEngine(db, concurrencyGuard: concurrencyGuard, fieldInstrumentation: fieldInstrumentation);
   ref.onDispose(() {
     engine.dispose();
   });
@@ -53,10 +55,12 @@ class SyncEngine {
   bool _isShuttingDown = false;
   int _pollingIntervalMs = 10000;
   int _consecutivePollingFailures = 0;
+  int _lastBatchProcessedCount = 0;
 
   // Supabase Configuration (Injected via Environment / AppConstants fallback)
   final String _supabaseUrl;
   final String _supabaseAnonKey;
+  final FieldValidationInstrumentationService? fieldInstrumentation;
 
   SyncEngine(
     this._db, {
@@ -64,11 +68,12 @@ class SyncEngine {
     String? supabaseUrl,
     String? supabaseAnonKey,
     EntityConcurrencyGuard? concurrencyGuard,
+    this.fieldInstrumentation,
   })  : _httpClient = httpClient ?? http.Client(),
         _supabaseUrl = supabaseUrl ?? const String.fromEnvironment('SUPABASE_URL'),
         _supabaseAnonKey = supabaseAnonKey ?? const String.fromEnvironment('SUPABASE_ANON_KEY') {
     _mutex = SyncMutex(_db);
-    _resumableManager = ResumableUploadManager(_db, _httpClient);
+    _resumableManager = ResumableUploadManager(_db, _httpClient, fieldInstrumentation: fieldInstrumentation);
     if (concurrencyGuard != null) {
       _concurrencyGuard = concurrencyGuard;
       _ownsConcurrencyGuard = false;
@@ -181,7 +186,8 @@ class SyncEngine {
   }
 
   /// Wakes the replay engine (e.g. from push notification or background fetch).
-  Future<bool> wakeReplay() async {
+  Future<bool> wakeReplay({String wakeSource = 'MANUAL'}) async {
+    final wakeStartTime = DateTime.now();
     await _logTelemetry('WAKE_ATTEMPT', 'Wake replay requested for worker ${_mutex.workerId}');
     if (_isShuttingDown) {
       await _logTelemetry('WAKE_REJECTED', 'Cannot wake replay while shutting down.');
@@ -191,6 +197,7 @@ class SyncEngine {
     if (!_isRunningBackgroundPolling) {
       final started = await startBackgroundLeasePolling(intervalMs: _pollingIntervalMs);
       if (started) {
+        fieldInstrumentation?.recordReplayWakeLatency(DateTime.now().difference(wakeStartTime), wakeSource);
         await _logTelemetry('WAKE_SUCCESS', 'Wake replay successfully started background polling.');
         return true;
       }
@@ -207,6 +214,7 @@ class SyncEngine {
     }
 
     if (hasValidLease) {
+      fieldInstrumentation?.recordReplayWakeLatency(DateTime.now().difference(wakeStartTime), wakeSource);
       await _logTelemetry('WAKE_SUCCESS', 'Wake replay synchronized. Triggering queue processing.');
       _triggerProcessQueueAsync();
       return true;
@@ -325,6 +333,18 @@ class SyncEngine {
       dbLockInfo = {'error': e.toString()};
     }
 
+    bool isTrippedDb = _isCircuitBreakerTripped;
+    try {
+      final List<Map<String, dynamic>> cbRows = await _db.query('sync_circuit_breaker', where: 'id = 1');
+      if (cbRows.isNotEmpty) {
+        final int isTripped = cbRows.first['is_tripped'] as int? ?? 0;
+        final int resetAt = cbRows.first['reset_at'] as int? ?? 0;
+        if (isTripped == 1 && DateTime.now().millisecondsSinceEpoch < resetAt) {
+          isTrippedDb = true;
+        }
+      }
+    } catch (_) {}
+
     return {
       'worker_id': _mutex.workerId,
       'has_memory_lock': _mutex.hasLock,
@@ -333,7 +353,7 @@ class SyncEngine {
       'is_shutting_down': _isShuttingDown,
       'polling_interval_ms': _pollingIntervalMs,
       'consecutive_polling_failures': _consecutivePollingFailures,
-      'circuit_breaker_tripped': _isCircuitBreakerTripped,
+      'circuit_breaker_tripped': isTrippedDb,
       'db_lock_info': dbLockInfo,
       'timestamp': DateTime.now().millisecondsSinceEpoch,
     };
@@ -372,15 +392,36 @@ class SyncEngine {
     }
     _isProcessingQueue = true;
     bool wasLeaseAcquiredHere = false;
+    final startTime = DateTime.now();
 
     try {
-      // 1. Check Circuit Breaker
+      // 1. Check Circuit Breaker from DB and in-memory
+      try {
+        final List<Map<String, dynamic>> cbRows = await _db.query('sync_circuit_breaker', where: 'id = 1');
+        if (cbRows.isNotEmpty) {
+          final int isTripped = cbRows.first['is_tripped'] as int? ?? 0;
+          final int resetAt = cbRows.first['reset_at'] as int? ?? 0;
+          if (isTripped == 1) {
+            if (DateTime.now().millisecondsSinceEpoch < resetAt) {
+              _isCircuitBreakerTripped = true;
+              _circuitBreakerResetTime = DateTime.fromMillisecondsSinceEpoch(resetAt);
+              debugPrint('SyncEngine: DB Circuit breaker active. Aborting sync loop.');
+              return false;
+            } else {
+              await resetCircuitBreaker();
+            }
+          }
+        }
+      } catch (e) {
+        debugPrint('SyncEngine: Error checking DB circuit breaker: $e');
+      }
+
       if (_isCircuitBreakerTripped) {
-        if (DateTime.now().isBefore(_circuitBreakerResetTime!)) {
-          debugPrint('SyncEngine: Circuit breaker active. Aborting sync loop.');
+        if (_circuitBreakerResetTime != null && DateTime.now().isBefore(_circuitBreakerResetTime!)) {
+          debugPrint('SyncEngine: In-memory Circuit breaker active. Aborting sync loop.');
           return false;
         } else {
-          _isCircuitBreakerTripped = false; // Reset breaker
+          await resetCircuitBreaker();
         }
       }
 
@@ -394,6 +435,10 @@ class SyncEngine {
           return false;
         }
         wasLeaseAcquiredHere = true;
+      }
+
+      if (_isRunningBackgroundPolling) {
+        fieldInstrumentation?.startBackgroundReplay();
       }
 
       // 3. Reconcile stale IN_FLIGHT items from past crashes
@@ -412,6 +457,12 @@ class SyncEngine {
         _supabaseAnonKey,
         isShuttingDown: () => _isShuttingDown,
       );
+
+      final duration = DateTime.now().difference(startTime);
+      fieldInstrumentation?.recordReplayThroughput(_lastBatchProcessedCount, duration);
+      if (_isRunningBackgroundPolling) {
+        fieldInstrumentation?.endBackgroundReplay(_lastBatchProcessedCount);
+      }
 
       return standardSyncSuccess && resumableSyncSuccess;
     } catch (e, stack) {
@@ -436,6 +487,7 @@ class SyncEngine {
 
   Future<bool> _processStandardQueue() async {
     bool allSuccess = true;
+    _lastBatchProcessedCount = 0;
     int batchCount = 0;
 
     while (true) {
@@ -469,7 +521,7 @@ class SyncEngine {
         WHERE q.status IN ('PENDING', 'FAILED') 
           AND q.next_retry_at <= ?
           AND (q.dependency_id IS NULL OR parent.status = 'COMPLETED')
-        ORDER BY q.priority ASC, q.created_at ASC
+        ORDER BY q.priority DESC, q.created_at ASC
         LIMIT 10
       ''', [DateTime.now().millisecondsSinceEpoch]);
 
@@ -482,6 +534,9 @@ class SyncEngine {
         }
         batchCount++;
         final success = await _dispatchOperation(row);
+        if (success) {
+          _lastBatchProcessedCount++;
+        }
         if (!success) {
           allSuccess = false;
           if (_isCircuitBreakerTripped || _isShuttingDown) return false; // Early exit on total outage or shutdown
@@ -501,6 +556,7 @@ class SyncEngine {
     final String entity = item['entity_name'];
     final String payloadStr = item['payload'];
     final String entityId = item['entity_id'];
+    final opStartTime = DateTime.now();
 
     // Acquire Entity Concurrency Guard Lock
     final lockAcquired = await _concurrencyGuard.acquireLock(
@@ -572,9 +628,11 @@ class SyncEngine {
           where: 'id = ?', 
           whereArgs: [id],
         );
+        fieldInstrumentation?.recordReplayLatency(id, DateTime.now().difference(opStartTime));
         return true;
       } else if (response.statusCode == 429 || response.statusCode == 503) {
-        _tripCircuitBreaker();
+        await _tripCircuitBreaker();
+        fieldInstrumentation?.recordNetworkQualityState(id, 'THROTTLED/UNAVAILABLE', 'HTTP_${response.statusCode}: ${response.body}');
         await _handleFailure(item, 'HTTP_${response.statusCode}', response.body);
         return false;
       } else if (response.statusCode == 400 || response.statusCode == 422) {
@@ -588,9 +646,12 @@ class SyncEngine {
       debugPrint('SyncEngine: Yielding operation $id due to lost replay ownership: $e');
       return false;
     } on SocketException catch (e) {
+      fieldInstrumentation?.recordNetworkQualityState(id, 'OFFLINE/UNSTABLE', e.toString());
       await _handleFailure(item, 'NETWORK_ERROR', e.toString());
       return false;
     } catch (e, stack) {
+      fieldInstrumentation?.recordFatalCrash('SyncEngine_dispatchOperation', e, stack, mutationId: id);
+      fieldInstrumentation?.recordNetworkQualityState(id, 'UNKNOWN', e.toString());
       await _handleFailure(item, 'UNEXPECTED_ERROR', '$e\n$stack');
       return false;
     } finally {
@@ -598,10 +659,35 @@ class SyncEngine {
     }
   }
 
-  void _tripCircuitBreaker() {
+  Future<void> _tripCircuitBreaker() async {
     _isCircuitBreakerTripped = true;
-    _circuitBreakerResetTime = DateTime.now().add(const Duration(seconds: 60));
+    final resetTime = DateTime.now().add(const Duration(seconds: 60));
+    _circuitBreakerResetTime = resetTime;
+    try {
+      await _db.insert('sync_circuit_breaker', {
+        'id': 1,
+        'is_tripped': 1,
+        'reset_at': resetTime.millisecondsSinceEpoch,
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
+    } catch (e) {
+      debugPrint('SyncEngine: Failed to trip circuit breaker in DB: $e');
+    }
     debugPrint('SyncEngine: Circuit breaker tripped. Pausing queue for 60s.');
+  }
+
+  Future<void> resetCircuitBreaker() async {
+    _isCircuitBreakerTripped = false;
+    _circuitBreakerResetTime = null;
+    try {
+      await _db.insert('sync_circuit_breaker', {
+        'id': 1,
+        'is_tripped': 0,
+        'reset_at': 0,
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
+    } catch (e) {
+      debugPrint('SyncEngine: Failed to reset circuit breaker in DB: $e');
+    }
+    debugPrint('SyncEngine: Circuit breaker manually reset.');
   }
 
   Future<void> _handleFailure(Map<String, dynamic> item, String errorCode, String errorMessage) async {

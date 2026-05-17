@@ -6,15 +6,27 @@ import 'package:go_router/go_router.dart';
 import 'package:grid_app/src/features/auth/domain/models/app_auth_state.dart';
 import 'package:grid_app/src/features/auth/presentation/providers/auth_provider.dart';
 import 'package:grid_app/src/features/kanban/presentation/providers/kanban_providers.dart';
+import 'package:grid_app/src/features/kanban/presentation/providers/kanban_derived_providers.dart';
 import 'package:grid_app/src/features/kanban/presentation/widgets/board_column_widget.dart';
 import 'package:grid_app/src/features/kanban/presentation/widgets/create_task_dialog.dart';
 import 'package:grid_app/src/features/video_conference/presentation/providers/conference_providers.dart';
 import 'package:grid_app/src/core/constants/app_icons.dart';
+import 'package:grid_app/src/core/theme/app_theme.dart';
+import 'package:grid_app/src/core/layout/responsive_layout.dart';
 import 'package:grid_app/src/shared/widgets/grid_icon.dart';
 import 'package:grid_app/src/features/team_management/domain/models/app_user.dart';
 import 'package:grid_app/src/features/kanban/presentation/screens/timeline_view_screen.dart';
+import 'package:grid_app/src/shared/widgets/skeleton_list_tile.dart';
+import 'package:grid_app/src/shared/widgets/live_connection_indicator.dart';
+import 'package:grid_app/src/shared/widgets/operational_visibility_widgets.dart';
+import 'package:grid_app/src/core/providers/operational_state_provider.dart';
 
-/// Kanban Dashboard screen representing a project board.
+/// Kanban Dashboard screen with:
+/// - Pull-to-sync support
+/// - Search/filter bar
+/// - Scroll position preservation via PageStorageKey
+/// - Optimized board rendering with derived providers
+/// - Adaptive view toggle (Board / Timeline)
 class KanbanDashboardScreen extends ConsumerStatefulWidget {
   const KanbanDashboardScreen({super.key});
 
@@ -25,6 +37,14 @@ class KanbanDashboardScreen extends ConsumerStatefulWidget {
 
 class _KanbanDashboardScreenState extends ConsumerState<KanbanDashboardScreen> {
   bool _isTimelineView = false;
+  bool _showSearchBar = false;
+  final _searchController = TextEditingController();
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -34,10 +54,10 @@ class _KanbanDashboardScreenState extends ConsumerState<KanbanDashboardScreen> {
       _ => '—',
     };
 
-    final kanbanState = ref.watch(kanbanBoardProvider);
+    final isLoading = ref.watch(boardLoadingProvider);
     final theme = Theme.of(context);
 
-    // Mock user for RBAC validation context (Assuming Admin is viewing)
+    // Mock user for RBAC validation context
     const currentUserRole = AppRole.admin;
 
     // Listen for Sync errors from optimistic UI updates
@@ -48,6 +68,12 @@ class _KanbanDashboardScreenState extends ConsumerState<KanbanDashboardScreen> {
           SnackBar(
             content: Text(next),
             backgroundColor: theme.colorScheme.error,
+            behavior: SnackBarBehavior.floating,
+            action: SnackBarAction(
+              label: 'Dismiss',
+              textColor: theme.colorScheme.onError,
+              onPressed: () {},
+            ),
           ),
         );
         ref.read(kanbanBoardProvider.notifier).clearError();
@@ -68,15 +94,33 @@ class _KanbanDashboardScreenState extends ConsumerState<KanbanDashboardScreen> {
           ],
         ),
         actions: [
-          if (currentUserRole == AppRole.admin ||
-              currentUserRole == AppRole.manager)
-            IconButton(
-              icon: Icon(Icons.delete_outline, color: theme.colorScheme.error),
-              tooltip: 'Delete Project',
-              onPressed: () {
-                HapticFeedback.lightImpact();
-              }, // Action locked to Admin/Manager
+          // ─── Connection Quality + Queue Backlog ─────────────────
+          const Padding(
+            padding: EdgeInsets.only(right: 4),
+            child: LiveConnectionIndicator(),
+          ),
+          const QueueBacklogChip(),
+          const SizedBox(width: 4),
+
+          // ─── Search Toggle ──────────────────────────────────────
+          IconButton(
+            icon: Icon(
+              _showSearchBar ? Icons.search_off : Icons.search,
+              size: 20,
             ),
+            tooltip: 'Search tasks',
+            onPressed: () {
+              HapticFeedback.lightImpact();
+              setState(() {
+                _showSearchBar = !_showSearchBar;
+                if (!_showSearchBar) {
+                  _searchController.clear();
+                  ref.read(kanbanFilterProvider.notifier).clearAll();
+                }
+              });
+            },
+          ),
+
           IconButton(
             icon: const GridIcon(iconPath: AppIcons.microphone),
             tooltip: 'Team Meeting',
@@ -88,21 +132,53 @@ class _KanbanDashboardScreenState extends ConsumerState<KanbanDashboardScreen> {
               context.pushNamed('video_call');
             },
           ),
-          Center(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16.0),
-              child: Text(userEmail, style: theme.textTheme.bodyMedium),
-            ),
-          ),
-          IconButton(
-            icon: const Icon(Icons.logout_rounded),
-            tooltip: 'Sign Out',
-            onPressed: () {
-              HapticFeedback.lightImpact();
-              ref.read(authNotifierProvider.notifier).signOut();
+          PopupMenuButton<String>(
+            icon: const Icon(Icons.more_vert),
+            onSelected: (value) {
+              switch (value) {
+                case 'sign_out':
+                  HapticFeedback.lightImpact();
+                  ref.read(authNotifierProvider.notifier).signOut();
+                case 'delete_project':
+                  HapticFeedback.lightImpact();
+                case 'filter_overdue':
+                  ref.read(kanbanFilterProvider.notifier).toggleOverdueOnly();
+              }
+            },
+            itemBuilder: (context) {
+              final filter = ref.read(kanbanFilterProvider);
+              return [
+                CheckedPopupMenuItem(
+                  value: 'filter_overdue',
+                  checked: filter.showOverdueOnly,
+                  child: const Text('Overdue only'),
+                ),
+                const PopupMenuDivider(),
+                PopupMenuItem(
+                  value: 'sign_out',
+                  child: Row(
+                    children: [
+                      Icon(Icons.logout_rounded, size: 18, color: theme.colorScheme.onSurface),
+                      const SizedBox(width: 8),
+                      Text(userEmail),
+                    ],
+                  ),
+                ),
+                if (currentUserRole == AppRole.admin || currentUserRole == AppRole.manager)
+                  PopupMenuItem(
+                    value: 'delete_project',
+                    child: Row(
+                      children: [
+                        Icon(Icons.delete_outline, size: 18, color: theme.colorScheme.error),
+                        const SizedBox(width: 8),
+                        Text('Delete Project', style: TextStyle(color: theme.colorScheme.error)),
+                      ],
+                    ),
+                  ),
+              ];
             },
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 4),
         ],
       ),
       floatingActionButton: Column(
@@ -142,73 +218,138 @@ class _KanbanDashboardScreenState extends ConsumerState<KanbanDashboardScreen> {
           ),
         ],
       ),
-      body: kanbanState.isLoading
-          ? const Center(child: CircularProgressIndicator())
+      body: isLoading
+          ? _buildSkeletonLoading()
           : Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16.0,
-                    vertical: 8.0,
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: SegmentedButton<bool>(
-                          segments: const [
-                            ButtonSegment<bool>(
-                              value: false,
-                              label: Text('Board View'),
-                              icon: Icon(Icons.dashboard_outlined),
-                            ),
-                            ButtonSegment<bool>(
-                              value: true,
-                              label: Text('Timeline Gantt'),
-                              icon: Icon(Icons.timeline),
-                            ),
-                          ],
-                          selected: <bool>{_isTimelineView},
-                          onSelectionChanged: (Set<bool> newSelection) {
-                            HapticFeedback.lightImpact();
-                            setState(() {
-                              _isTimelineView = newSelection.first;
-                            });
-                          },
-                          style: ButtonStyle(
-                            backgroundColor:
-                                WidgetStateProperty.resolveWith<Color>((
-                                  Set<WidgetState> states,
-                                ) {
-                                  if (states.contains(WidgetState.selected)) {
-                                    return theme.colorScheme.primary.withAlpha(
-                                      25,
-                                    );
-                                  }
-                                  return Colors.transparent;
-                                }),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+                // ─── Search Bar (collapsible) ──────────────────────
+                if (_showSearchBar) _buildSearchBar(theme),
+
+                // ─── View Toggle ───────────────────────────────────
+                _buildViewToggle(theme),
+
+                // ─── Board / Timeline Content ──────────────────────
                 Expanded(
                   child: _isTimelineView
-                      ? TimelineViewScreen(tasks: kanbanState.tasks)
-                      : _buildBoard(context, kanbanState, currentUserRole),
+                      ? TimelineViewScreen(
+                          tasks: ref.watch(kanbanBoardProvider).tasks,
+                        )
+                      : _buildBoard(context, currentUserRole),
                 ),
               ],
             ),
     );
   }
 
-  Widget _buildBoard(
-    BuildContext context,
-    KanbanBoardState state,
-    AppRole currentUserRole,
-  ) {
-    if (state.columns.isEmpty) {
+  Widget _buildSkeletonLoading() {
+    return Padding(
+      padding: const EdgeInsets.all(16.0),
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        children: const [
+          SkeletonBoardColumn(),
+          SkeletonBoardColumn(),
+          SkeletonBoardColumn(),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSearchBar(ThemeData theme) {
+    return AnimatedContainer(
+      duration: AppTheme.animNormal,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: TextField(
+        controller: _searchController,
+        autofocus: true,
+        decoration: InputDecoration(
+          hintText: 'Search tasks by title, description, or assignee...',
+          hintStyle: TextStyle(fontSize: 13, color: theme.colorScheme.onSurfaceVariant),
+          prefixIcon: Icon(Icons.search, size: 18, color: theme.colorScheme.onSurfaceVariant),
+          suffixIcon: _searchController.text.isNotEmpty
+              ? IconButton(
+                  icon: const Icon(Icons.clear, size: 16),
+                  onPressed: () {
+                    _searchController.clear();
+                    ref.read(kanbanFilterProvider.notifier).setSearchQuery('');
+                  },
+                )
+              : null,
+          filled: true,
+          fillColor: theme.colorScheme.surfaceContainerHighest,
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(10),
+            borderSide: BorderSide.none,
+          ),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          isDense: true,
+        ),
+        style: const TextStyle(fontSize: 13),
+        onChanged: (value) {
+          ref.read(kanbanFilterProvider.notifier).setSearchQuery(value);
+        },
+      ),
+    );
+  }
+
+  Widget _buildViewToggle(ThemeData theme) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 6.0),
+      child: Row(
+        children: [
+          Expanded(
+            child: SegmentedButton<bool>(
+              segments: const [
+                ButtonSegment<bool>(
+                  value: false,
+                  label: Text('Board'),
+                  icon: Icon(Icons.dashboard_outlined, size: 18),
+                ),
+                ButtonSegment<bool>(
+                  value: true,
+                  label: Text('Timeline'),
+                  icon: Icon(Icons.timeline, size: 18),
+                ),
+              ],
+              selected: <bool>{_isTimelineView},
+              onSelectionChanged: (Set<bool> newSelection) {
+                HapticFeedback.lightImpact();
+                setState(() => _isTimelineView = newSelection.first);
+              },
+              style: ButtonStyle(
+                backgroundColor: WidgetStateProperty.resolveWith<Color>(
+                  (Set<WidgetState> states) {
+                    if (states.contains(WidgetState.selected)) {
+                      return theme.colorScheme.primary.withAlpha(25);
+                    }
+                    return Colors.transparent;
+                  },
+                ),
+                visualDensity: VisualDensity.compact,
+              ),
+            ),
+          ),
+          // ─── Pull-to-sync button ────────────────────────────────
+          const SizedBox(width: 8),
+          IconButton(
+            icon: const Icon(Icons.refresh, size: 20),
+            tooltip: 'Sync board',
+            onPressed: () => _triggerSync(),
+            style: IconButton.styleFrom(
+              padding: const EdgeInsets.all(8),
+              minimumSize: const Size(36, 36),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBoard(BuildContext context, AppRole currentUserRole) {
+    final columns = ref.watch(boardColumnsProvider);
+
+    if (columns.isEmpty) {
       return Center(
         child: Text(
           'No columns configured for this project.',
@@ -218,23 +359,20 @@ class _KanbanDashboardScreenState extends ConsumerState<KanbanDashboardScreen> {
     }
 
     return Padding(
-      padding: const EdgeInsets.all(16.0),
+      padding: adaptivePadding(context),
       child: ListView.builder(
+        // Preserve scroll position across rebuilds
+        key: const PageStorageKey<String>('kanban_board_horizontal'),
         scrollDirection: Axis.horizontal,
-        itemCount: state.columns.length,
+        itemCount: columns.length,
+        // Columns are relatively heavy — use addRepaintBoundaries
+        addRepaintBoundaries: true,
         itemBuilder: (context, index) {
-          final column = state.columns[index];
-          // Filter tasks belonging exactly to this column
-          var columnTasks = state.tasks
-              .where((t) => t.columnId == column.id)
-              .toList();
-
-          // Enforce FieldWorker assignment scoping logically
-          if (currentUserRole == AppRole.fieldWorker) {
-            // Example hook: columnTasks = columnTasks.where((t) => t.assigneeId == currentUserId).toList();
-          }
-
-          return BoardColumnWidget(column: column, tasks: columnTasks);
+          final column = columns[index];
+          return BoardColumnWidget(
+            key: ValueKey(column.id),
+            column: column,
+          );
         },
       ),
     );
@@ -245,5 +383,26 @@ class _KanbanDashboardScreenState extends ConsumerState<KanbanDashboardScreen> {
       context: context,
       builder: (context) => const CreateTaskDialog(),
     );
+  }
+
+  Future<void> _triggerSync() async {
+    HapticFeedback.lightImpact();
+
+    // Refresh operational state
+    ref.read(operationalStateProvider.notifier).refresh();
+
+    // Re-initialize the kanban board (triggers remote fetch)
+    ref.invalidate(kanbanBoardProvider);
+
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Syncing board...'),
+          backgroundColor: Theme.of(context).colorScheme.primary,
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    }
   }
 }

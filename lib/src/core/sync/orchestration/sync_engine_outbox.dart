@@ -28,6 +28,7 @@ abstract class SyncEngineOutbox {
   Future<void> recordTelemetry(String eventType, String? mutationId, String details);
   Future<void> reconcileStaleMutations(Duration timeout);
   Future<int> retryAllDeadLetters();
+  Future<bool> retrySingleDeadLetter(String deadLetterId);
   Future<void> clearTelemetry({DateTime? before});
 }
 
@@ -73,7 +74,7 @@ class SyncEngineOutboxImpl implements SyncEngineOutbox {
         'entity_name': context.entityType,
         'entity_id': context.entityId,
         'payload': payloadString,
-        'priority': 50, // Default priority
+        'priority': context.priority, // Uses context priority for granular ordering
         'status': MutationStatusConverter.toSerialized(MutationStatus.pending),
         'created_at': context.createdAt.millisecondsSinceEpoch,
         'updated_at': now,
@@ -353,6 +354,59 @@ class SyncEngineOutboxImpl implements SyncEngineOutbox {
 
     await recordTelemetry('DLQ_RETRY', null, 'Successfully restored $restoredCount dead letters back to pending queue');
     return restoredCount;
+  }
+
+  @override
+  Future<bool> retrySingleDeadLetter(String deadLetterId) async {
+    final db = await _db;
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    final deadLetters = await db.query('sync_dead_letters', where: 'id = ?', whereArgs: [deadLetterId]);
+
+    if (deadLetters.isEmpty) return false;
+
+    final row = deadLetters.first;
+    await db.transaction((txn) async {
+      final mutationId = row['sync_queue_id'] as String;
+      final existing = await txn.query('sync_queue', where: 'id = ?', whereArgs: [mutationId]);
+      
+      if (existing.isNotEmpty) {
+        await txn.update(
+          'sync_queue',
+          {
+            'status': MutationStatusConverter.toSerialized(MutationStatus.pending),
+            'retry_count': 0,
+            'next_retry_at': nowMs,
+            'updated_at': nowMs,
+            'leased_by': null,
+            'lease_expires_at': null,
+          },
+          where: 'id = ?',
+          whereArgs: [mutationId],
+        );
+      } else {
+        await txn.insert(
+          'sync_queue',
+          {
+            'id': mutationId,
+            'operation_type': 'UPDATE',
+            'entity_name': row['entity_name'],
+            'entity_id': row['entity_id'],
+            'payload': row['payload'],
+            'priority': 80, // High priority for manual retry
+            'status': MutationStatusConverter.toSerialized(MutationStatus.pending),
+            'created_at': row['failed_at'],
+            'updated_at': nowMs,
+            'retry_count': 0,
+            'next_retry_at': nowMs,
+          },
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+      }
+      await txn.delete('sync_dead_letters', where: 'id = ?', whereArgs: [deadLetterId]);
+    });
+
+    await recordTelemetry('DLQ_RETRY_SINGLE', row['sync_queue_id'] as String?, 'Successfully restored dead letter $deadLetterId back to pending queue');
+    return true;
   }
 
   @override

@@ -139,6 +139,7 @@ class MutationContext<T> {
   final DateTime createdAt;
   final int schemaVersion;
   final int retryCount;
+  final int priority;
 
   MutationContext({
     required this.mutationId,
@@ -151,6 +152,7 @@ class MutationContext<T> {
     required this.createdAt,
     this.schemaVersion = 1,
     this.retryCount = 0,
+    this.priority = 50,
   });
 
   MutationContext<T> copyWith({
@@ -164,6 +166,7 @@ class MutationContext<T> {
     DateTime? createdAt,
     int? schemaVersion,
     int? retryCount,
+    int? priority,
   }) {
     return MutationContext<T>(
       mutationId: mutationId ?? this.mutationId,
@@ -176,6 +179,7 @@ class MutationContext<T> {
       createdAt: createdAt ?? this.createdAt,
       schemaVersion: schemaVersion ?? this.schemaVersion,
       retryCount: retryCount ?? this.retryCount,
+      priority: priority ?? this.priority,
     );
   }
 }

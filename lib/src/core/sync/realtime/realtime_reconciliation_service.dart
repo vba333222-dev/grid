@@ -1,15 +1,16 @@
 import 'dart:async';
 import 'dart:collection';
 import 'dart:math';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:uuid/uuid.dart';
 
 import 'package:grid_app/src/core/error/result.dart';
 import 'package:grid_app/src/core/local_db/database_helper.dart';
 import 'package:grid_app/src/core/observability/app_logger.dart';
 import 'package:grid_app/src/core/sync/concurrency/entity_concurrency_guard.dart';
+import 'package:grid_app/src/core/sync/observability/field_validation_instrumentation.dart';
 import 'package:grid_app/src/core/sync/orchestration/conflict_resolution_engine.dart';
 import 'package:grid_app/src/core/sync/orchestration/sync_engine_outbox.dart';
 import 'package:grid_app/src/core/sync/orchestration/version_vector_guard.dart';
@@ -30,6 +31,7 @@ final supabaseRealtimeReconcilerProvider = Provider<SupabaseRealtimeReconciler>(
     conflictEngine: ref.watch(conflictResolutionEngineProvider),
     versionGuard: ref.watch(versionVectorGuardProvider),
     logger: ref.watch(appLoggerProvider),
+    fieldInstrumentation: ref.watch(fieldValidationInstrumentationProvider),
     ref: ref,
   );
 
@@ -44,15 +46,15 @@ class SupabaseRealtimeReconciler {
   final SupabaseClient _supabaseClient;
   final DatabaseHelper _dbHelper;
   final EntityConcurrencyGuard _concurrencyGuard;
-  final SyncEngineOutbox _outboxEngine;
   final TaskLocalDataSource _localDataSource;
   final TaskRemoteDataSource _remoteDataSource;
   final ConflictResolutionEngine _conflictEngine;
   final VersionVectorGuard _versionGuard;
   final AppLogger _logger;
+  final FieldValidationInstrumentationService? fieldInstrumentation;
   final Ref _ref;
 
-  RealtimeChannel? _channel;
+  RealtimeChannel? _channel; 
 
   // Ordering Guarantees Buffer (Focus Area 6)
   final Map<String, List<PostgresChangePayload>> _pendingRealtimeBuffer = {};
@@ -65,6 +67,10 @@ class SupabaseRealtimeReconciler {
   bool _isReconnecting = false;
   bool _isDisposed = false;
 
+  int _consecutiveReconnectFailures = 0;
+  DateTime _lastReconnectAttempt = DateTime.fromMillisecondsSinceEpoch(0);
+  DateTime? _lastDisconnectTime;
+
   SupabaseRealtimeReconciler({
     required SupabaseClient supabaseClient,
     required DatabaseHelper dbHelper,
@@ -75,11 +81,11 @@ class SupabaseRealtimeReconciler {
     required ConflictResolutionEngine conflictEngine,
     required VersionVectorGuard versionGuard,
     required AppLogger logger,
+    this.fieldInstrumentation,
     required Ref ref,
   })  : _supabaseClient = supabaseClient,
         _dbHelper = dbHelper,
         _concurrencyGuard = concurrencyGuard,
-        _outboxEngine = outboxEngine,
         _localDataSource = localDataSource,
         _remoteDataSource = remoteDataSource,
         _conflictEngine = conflictEngine,
@@ -150,6 +156,27 @@ class SupabaseRealtimeReconciler {
     _processedEventIds.add(dedupKey);
     if (_processedEventIds.length > _maxDeduplicationCacheSize) {
       _processedEventIds.remove(_processedEventIds.first);
+    }
+
+    // ─── 5. Realtime Queue Pressure Monitoring & Overflow Telemetry ──────────
+    int totalBuffered = _pendingRealtimeBuffer.values.fold(0, (sum, list) => sum + list.length);
+    if (totalBuffered >= 50) {
+      _logger.warn('SupabaseRealtimeReconciler: [Realtime Pressure] Buffer overflow detected ($totalBuffered items). Logging REALTIME_OVERFLOW telemetry.');
+      fieldInstrumentation?.recordRuntimeStress('REALTIME_OVERFLOW', 'Buffer overflow: $totalBuffered items');
+      await _logTelemetry('REALTIME_OVERFLOW', 'Realtime buffer exceeded threshold ($totalBuffered items). Shedding oldest events.');
+      
+      // Keep buffer bounded by removing oldest entry from the largest entity queue
+      String? largestEntity;
+      int maxLen = -1;
+      for (final entry in _pendingRealtimeBuffer.entries) {
+        if (entry.value.length > maxLen) {
+          maxLen = entry.value.length;
+          largestEntity = entry.key;
+        }
+      }
+      if (largestEntity != null && _pendingRealtimeBuffer[largestEntity]!.isNotEmpty) {
+        _pendingRealtimeBuffer[largestEntity]!.removeAt(0);
+      }
     }
 
     // ─── 6. Replay/Realtime Ordering Guarantees (Lock Check) ─────────────────
@@ -326,9 +353,32 @@ class SupabaseRealtimeReconciler {
 
     if (status == RealtimeSubscribeStatus.subscribed) {
       _logger.info('SupabaseRealtimeReconciler: Successfully subscribed to realtime channel. Initiating reconnect reconciliation and replay.');
+      if (_lastDisconnectTime != null) {
+        final offlineDuration = DateTime.now().difference(_lastDisconnectTime!);
+        fieldInstrumentation?.recordRealtimeReconnect(offlineDuration, _consecutiveReconnectFailures + 1);
+        _lastDisconnectTime = null;
+      }
       handleReconnect();
     } else if (status == RealtimeSubscribeStatus.closed || status == RealtimeSubscribeStatus.channelError || status == RealtimeSubscribeStatus.timedOut) {
+      _lastDisconnectTime ??= DateTime.now();
+      fieldInstrumentation?.recordWebsocketSuspension(const Duration(seconds: 0), status.name);
       _logger.warn('SupabaseRealtimeReconciler: Realtime subscription disconnected or errored (${status.name}). Will reconcile upon reconnect.', error: error);
+    }
+  }
+
+  // ─── Telemetry Helper ────────────────────────────────────────────────────
+
+  Future<void> _logTelemetry(String eventType, String details) async {
+    try {
+      final db = await _dbHelper.database;
+      await db.insert('sync_replay_telemetry', {
+        'id': const Uuid().v4(),
+        'event_type': eventType,
+        'details': details,
+        'recorded_at': DateTime.now().millisecondsSinceEpoch,
+      });
+    } catch (e, st) {
+      _logger.error('SupabaseRealtimeReconciler: Failed to log telemetry', error: e, stackTrace: st);
     }
   }
 
@@ -336,7 +386,29 @@ class SupabaseRealtimeReconciler {
 
   Future<void> handleReconnect() async {
     if (_isDisposed || _isReconnecting) return;
+
+    final now = DateTime.now();
+    if (now.difference(_lastReconnectAttempt) < const Duration(seconds: 3)) {
+      _logger.warn('SupabaseRealtimeReconciler: [Reconnect Storm Prevention] Reconnect attempt throttled. Debouncing.');
+      return;
+    }
+    _lastReconnectAttempt = now;
     _isReconnecting = true;
+
+    // Apply jittered backoff if there have been consecutive failures
+    if (_consecutiveReconnectFailures > 0) {
+      final baseBackoff = 1000;
+      final maxBackoff = 30000;
+      final calculatedBackoff = min(maxBackoff, baseBackoff * pow(2, _consecutiveReconnectFailures));
+      final jitteredSleep = Random().nextInt(calculatedBackoff.toInt() + 1);
+      _logger.info('SupabaseRealtimeReconciler: [Jittered Backoff] Reconnecting after ${jitteredSleep}ms backoff (failures: $_consecutiveReconnectFailures).');
+      await Future.delayed(Duration(milliseconds: jitteredSleep));
+      if (_isDisposed) {
+        _isReconnecting = false;
+        return;
+      }
+    }
+
     _logger.info('SupabaseRealtimeReconciler: [Reconnect Synchronization] Starting full state reconciliation.');
 
     try {
@@ -365,6 +437,8 @@ class SupabaseRealtimeReconciler {
             await db.update('board_columns', sanitized, where: 'id = ?', whereArgs: [remoteCol.id]);
           }
         }
+      } else {
+        throw Exception('Failed to fetch remote columns during reconnect reconciliation.');
       }
 
       final localCols = await _localDataSource.getColumns('proj_default');
@@ -394,6 +468,8 @@ class SupabaseRealtimeReconciler {
               await db.update('tasks', sanitized, where: 'id = ?', whereArgs: [remoteTask.id]);
             }
           }
+        } else {
+          throw Exception('Failed to fetch remote tasks during reconnect reconciliation.');
         }
       }
 
@@ -404,10 +480,12 @@ class SupabaseRealtimeReconciler {
       _logger.info('SupabaseRealtimeReconciler: [Reconnect Replay] Flushing pending background outbox queue.');
       final syncEngine = await _ref.read(syncEngineProvider.future);
       await syncEngine.processQueue();
+      _consecutiveReconnectFailures = 0;
       _logger.info('SupabaseRealtimeReconciler: [Reconnect Replay] Outbox queue flush completed successfully.');
 
     } catch (e, st) {
-      _logger.error('SupabaseRealtimeReconciler: [Reconnect Synchronization] Failed during reconnect reconciliation', error: e, stackTrace: st);
+      _consecutiveReconnectFailures++;
+      _logger.error('SupabaseRealtimeReconciler: [Reconnect Synchronization] Failed during reconnect reconciliation (failures: $_consecutiveReconnectFailures)', error: e, stackTrace: st);
     } finally {
       _isReconnecting = false;
     }

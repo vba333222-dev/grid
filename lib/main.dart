@@ -8,6 +8,7 @@ import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:datadog_flutter_plugin/datadog_flutter_plugin.dart';
 
 import 'package:grid_app/src/core/config/security_feature_flags.dart';
+import 'package:grid_app/src/core/local_db/database_helper.dart';
 import 'package:grid_app/src/core/observability/app_logger.dart';
 import 'package:grid_app/src/core/observability/riverpod_observer.dart';
 import 'package:grid_app/src/core/observability/sentry_logger_service.dart';
@@ -16,6 +17,7 @@ import 'package:grid_app/src/core/observability/datadog_logger_service.dart';
 import 'package:grid_app/src/core/constants/app_constants.dart';
 import 'package:grid_app/src/core/router/app_router.dart';
 import 'package:grid_app/src/core/sync/background/sync_worker_entrypoint.dart';
+import 'package:grid_app/src/core/sync/observability/field_validation_instrumentation.dart';
 import 'package:grid_app/src/core/theme/app_theme.dart';
 
 Future<void> main() async {
@@ -36,13 +38,20 @@ Future<void> main() async {
     flags,
   );
 
+  final fieldInstrumentation = FieldValidationInstrumentationService(
+    DatabaseHelper.instance,
+    appLogger,
+  );
+
   FlutterError.onError = (details) {
     FlutterError.presentError(details);
     appLogger.error('FlutterError: ${details.exception}', error: details.exception, stackTrace: details.stack);
+    fieldInstrumentation.recordFatalCrash('FlutterError.onError', details.exception, details.stack ?? StackTrace.current);
   };
 
   PlatformDispatcher.instance.onError = (error, stack) {
     appLogger.critical('PlatformDispatcher Error: $error', error: error, stackTrace: stack);
+    fieldInstrumentation.recordFatalCrash('PlatformDispatcher.onError', error, stack);
     return true;
   };
 
@@ -71,12 +80,20 @@ Future<void> main() async {
     anonKey: AppConstants.supabaseAnonKey,
   );
 
-  // ─── Initialize Background Sync ───────────────────────────
+  // ─── Initialize Background Sync & Maintenance ─────────────
   await BackgroundSyncManager.initialize();
   await BackgroundSyncManager.registerPeriodicSync();
+  await BackgroundSyncManager.registerPeriodicTelemetryPruning();
+  
+  // App-startup hook to prune old telemetry records
+  fieldInstrumentation.pruneTelemetry();
 
   runApp(
     ProviderScope(
+      overrides: [
+        appLoggerProvider.overrideWithValue(appLogger),
+        fieldValidationInstrumentationProvider.overrideWithValue(fieldInstrumentation),
+      ],
       observers: [RiverpodLoggingObserver(appLogger)],
       child: const GridApp(),
     ),
