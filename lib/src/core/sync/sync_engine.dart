@@ -1,15 +1,28 @@
 import 'dart:async';
 import 'package:sqflite/sqflite.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'dart:math';
 import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'package:uuid/uuid.dart';
 
+import '../local_db/database_helper.dart';
 import 'concurrency/entity_concurrency_guard.dart';
 import 'concurrency/sync_mutex.dart';
 import 'orchestration/mutation_context.dart';
 import 'resumable/resumable_upload_manager.dart';
+
+final syncEngineProvider = FutureProvider<SyncEngine>((ref) async {
+  final dbHelper = DatabaseHelper.instance;
+  final db = await dbHelper.database;
+  final concurrencyGuard = ref.watch(entityConcurrencyGuardProvider);
+  final engine = SyncEngine(db, concurrencyGuard: concurrencyGuard);
+  ref.onDispose(() {
+    engine.dispose();
+  });
+  return engine;
+});
 
 /// Exception thrown when a worker loses single replay ownership.
 class ReplayOwnershipException implements Exception {
@@ -28,6 +41,7 @@ class SyncEngine {
   late final SyncMutex _mutex;
   late final ResumableUploadManager _resumableManager;
   late final EntityConcurrencyGuard _concurrencyGuard;
+  bool _ownsConcurrencyGuard = false;
   
   bool _isCircuitBreakerTripped = false;
   DateTime? _circuitBreakerResetTime;
@@ -49,12 +63,19 @@ class SyncEngine {
     http.Client? httpClient,
     String? supabaseUrl,
     String? supabaseAnonKey,
+    EntityConcurrencyGuard? concurrencyGuard,
   })  : _httpClient = httpClient ?? http.Client(),
         _supabaseUrl = supabaseUrl ?? const String.fromEnvironment('SUPABASE_URL'),
         _supabaseAnonKey = supabaseAnonKey ?? const String.fromEnvironment('SUPABASE_ANON_KEY') {
     _mutex = SyncMutex(_db);
     _resumableManager = ResumableUploadManager(_db, _httpClient);
-    _concurrencyGuard = EntityConcurrencyGuardImpl(explicitDb: _db);
+    if (concurrencyGuard != null) {
+      _concurrencyGuard = concurrencyGuard;
+      _ownsConcurrencyGuard = false;
+    } else {
+      _concurrencyGuard = EntityConcurrencyGuardImpl(explicitDb: _db);
+      _ownsConcurrencyGuard = true;
+    }
   }
 
   bool get isRunningBackgroundPolling => _isRunningBackgroundPolling;
@@ -139,6 +160,24 @@ class SyncEngine {
     }
     await _logTelemetry('SHUTDOWN', 'Graceful replay shutdown completed for worker ${_mutex.workerId}');
     debugPrint('SyncEngine: Background lease polling stopped gracefully.');
+  }
+
+  /// Disposes resources, cancels polling timers, and releases locks.
+  void dispose() {
+    _isShuttingDown = true;
+    _isRunningBackgroundPolling = false;
+    _pollingTimer?.cancel();
+    _pollingTimer = null;
+
+    if (_mutex.hasLock) {
+      _mutex.release().catchError((e) {
+        debugPrint('SyncEngine: Error releasing mutex during dispose: $e');
+      });
+    }
+
+    if (_ownsConcurrencyGuard) {
+      _concurrencyGuard.dispose();
+    }
   }
 
   /// Wakes the replay engine (e.g. from push notification or background fetch).
@@ -360,11 +399,19 @@ class SyncEngine {
       // 3. Reconcile stale IN_FLIGHT items from past crashes
       await _reconcileStaleInFlightItems();
 
+      if (_isShuttingDown) return false;
+
       // 4. Process Standard JSON Delta Queue
       final bool standardSyncSuccess = await _processStandardQueue();
 
+      if (_isShuttingDown) return false;
+
       // 5. Process Resumable Binary Attachment Queue
-      final bool resumableSyncSuccess = await _resumableManager.processPendingUploads(_supabaseUrl, _supabaseAnonKey);
+      final bool resumableSyncSuccess = await _resumableManager.processPendingUploads(
+        _supabaseUrl, 
+        _supabaseAnonKey,
+        isShuttingDown: () => _isShuttingDown,
+      );
 
       return standardSyncSuccess && resumableSyncSuccess;
     } catch (e, stack) {
@@ -392,6 +439,11 @@ class SyncEngine {
     int batchCount = 0;
 
     while (true) {
+      if (_isShuttingDown) {
+        allSuccess = false;
+        break;
+      }
+
       // Periodic lease check / renewal
       if (batchCount > 0 && batchCount % 5 == 0) {
         if (_isRunningBackgroundPolling) {
@@ -424,19 +476,26 @@ class SyncEngine {
       if (pending.isEmpty) break; // Queue fully drained
 
       for (final row in pending) {
+        if (_isShuttingDown) {
+          allSuccess = false;
+          break;
+        }
         batchCount++;
         final success = await _dispatchOperation(row);
         if (!success) {
           allSuccess = false;
-          if (_isCircuitBreakerTripped) return false; // Early exit on total outage
+          if (_isCircuitBreakerTripped || _isShuttingDown) return false; // Early exit on total outage or shutdown
         }
       }
+      if (_isShuttingDown) break;
     }
 
     return allSuccess;
   }
 
   Future<bool> _dispatchOperation(Map<String, dynamic> item) async {
+    if (_isShuttingDown) return false;
+
     final String id = item['id'];
     final String opTypeStr = item['operation_type'];
     final String entity = item['entity_name'];
@@ -456,6 +515,8 @@ class SyncEngine {
     }
 
     try {
+      if (_isShuttingDown) return false;
+
       if (_isRunningBackgroundPolling) {
         await assertReplayOwnership();
       }

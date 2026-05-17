@@ -24,7 +24,10 @@ class ResumableUploadManager {
   });
 
   /// Processes all pending resumable uploads adhering to retry state machine.
-  Future<bool> processPendingUploads(String supabaseUrl, String authToken) async {
+  /// Supports clean cancellation via [isShuttingDown] during ProviderContainer disposal.
+  Future<bool> processPendingUploads(String supabaseUrl, String authToken, {bool Function()? isShuttingDown}) async {
+    if (isShuttingDown != null && isShuttingDown()) return false;
+
     // Requirement 6: Orphaned upload cleanup before processing queue
     await cleanupOrphanedUploads();
 
@@ -39,14 +42,18 @@ class ResumableUploadManager {
     bool allSuccess = true;
 
     for (final row in pending) {
-      final success = await _uploadFile(row, supabaseUrl, authToken);
+      if (isShuttingDown != null && isShuttingDown()) {
+        allSuccess = false;
+        break;
+      }
+      final success = await _uploadFile(row, supabaseUrl, authToken, isShuttingDown: isShuttingDown);
       if (!success) allSuccess = false;
     }
 
     return allSuccess;
   }
 
-  Future<bool> _uploadFile(Map<String, dynamic> uploadRecord, String baseUrl, String token) async {
+  Future<bool> _uploadFile(Map<String, dynamic> uploadRecord, String baseUrl, String token, {bool Function()? isShuttingDown}) async {
     final String uploadId = uploadRecord['upload_id'];
     final String localPath = uploadRecord['local_file_path'];
     final String remotePath = uploadRecord['remote_storage_path'];
@@ -167,6 +174,13 @@ class ResumableUploadManager {
       await raf.setPosition(uploadedBytes);
 
       while (uploadedBytes < totalBytes) {
+        if (isShuttingDown != null && isShuttingDown()) {
+          await raf?.close();
+          raf = null;
+          await _recordTelemetry('UPLOAD_ABORTED_SHUTDOWN', uploadId, 'Upload aborted cleanly due to isolate shutdown.');
+          return false;
+        }
+
         // Renew lease to prevent orphaned cleanup during long uploads
         final currentNow = DateTime.now().millisecondsSinceEpoch;
         await _db.update(

@@ -23,7 +23,7 @@ class DatabaseHelper {
 
     return await openDatabase(
       path,
-      version: 8,
+      version: 9,
       onConfigure: (db) async {
         await db.execute('PRAGMA journal_mode=WAL;');
       },
@@ -112,9 +112,26 @@ class DatabaseHelper {
       await db.execute('ALTER TABLE resumable_uploads ADD COLUMN error_code TEXT');
       await db.execute('ALTER TABLE resumable_uploads ADD COLUMN error_message TEXT');
     }
+    if (oldVersion < 9) {
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS sync_circuit_breaker (
+          id INTEGER PRIMARY KEY CHECK (id = 1),
+          is_tripped INTEGER NOT NULL DEFAULT 0,
+          reset_at INTEGER NOT NULL DEFAULT 0
+        )
+      ''');
+    }
   }
 
   Future<void> _createSyncTables(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS sync_circuit_breaker (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        is_tripped INTEGER NOT NULL DEFAULT 0,
+        reset_at INTEGER NOT NULL DEFAULT 0
+      )
+    ''');
+
     await db.execute('''
       CREATE TABLE IF NOT EXISTS sync_entity_locks (
         entity_id TEXT PRIMARY KEY,

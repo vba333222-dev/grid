@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:workmanager/workmanager.dart';
 import '../sync_engine.dart';
 import '../../local_db/database_helper.dart';
@@ -9,22 +10,42 @@ void callbackDispatcher() {
   Workmanager().executeTask((taskName, inputData) async {
     debugPrint('Native Background Worker triggered: $taskName');
     
+    // 1. Isolate-safe dependency injection & ProviderContainer lifecycle synchronization
+    final container = ProviderContainer();
+    SyncEngine? syncEngine;
     try {
       WidgetsFlutterBinding.ensureInitialized();
       
-      // Initialize durable database connection
-      final db = await DatabaseHelper.instance.database;
+      // 2. Isolate-safe SQLite access & Resolve SyncEngine via ProviderContainer
+      syncEngine = await container.read(syncEngineProvider.future);
       
-      // Instantiate standalone SyncEngine for this isolate
-      final syncEngine = SyncEngine(db);
-      
-      // Execute sync loop
+      // 3. Background replay ownership safety & Replay wake consistency
+      // Start background lease polling to establish single replay ownership in this isolate
+      final pollingStarted = await syncEngine.startBackgroundLeasePolling();
+      if (!pollingStarted) {
+        debugPrint('SyncWorker: Failed to acquire replay ownership lease. Another worker may be active.');
+        return Future.value(false);
+      }
+
+      // 4. Execute sync loop with process death recovery & replay persistence across isolate restarts
       final success = await syncEngine.processQueue();
       
       return success ? Future.value(true) : Future.value(false);
     } catch (e, stack) {
       debugPrint('Background Worker execution failed: $e\n$stack');
       return Future.value(false); // Signals WorkManager to apply native backoff
+    } finally {
+      // Gracefully stop lease polling and explicitly await release of distributed mutex locks
+      // before disposing ProviderContainer and letting the isolate terminate.
+      if (syncEngine != null) {
+        try {
+          await syncEngine.stopBackgroundLeasePolling();
+        } catch (e) {
+          debugPrint('SyncWorker: Error during stopBackgroundLeasePolling: $e');
+        }
+      }
+      // Ensure ProviderContainer is cleanly disposed to terminate any isolate-level pruning timers
+      container.dispose();
     }
   });
 }
