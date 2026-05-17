@@ -1,6 +1,7 @@
 import 'package:sqflite/sqflite.dart';
 import 'package:uuid/uuid.dart';
 import 'dart:convert';
+import '../orchestration/mutation_context.dart';
 
 /// Middleware intercepting local repository mutations to ensure atomic
 /// transactional boundaries between business table modifications and sync queue enqueueing.
@@ -11,7 +12,7 @@ class OutboxInterceptor {
 
   /// Executes a business mutation and enqueues the sync operation atomically.
   Future<void> executeMutation({
-    required String operationType,
+    required MutationType operationType,
     required String entityName,
     required String entityId,
     required Map<String, dynamic> businessData,
@@ -29,7 +30,7 @@ class OutboxInterceptor {
 
       await txn.insert('sync_queue', {
         'id': syncId,
-        'operation_type': operationType,
+        'operation_type': MutationTypeConverter.toSerialized(operationType),
         'entity_name': entityName,
         'entity_id': entityId,
         'payload': jsonEncode(businessData),
@@ -44,3 +45,4 @@ class OutboxInterceptor {
     });
   }
 }
+

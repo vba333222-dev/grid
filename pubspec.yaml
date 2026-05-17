@@ -49,11 +49,15 @@ dependencies:
   sqlcipher_flutter_libs: ^0.7.0
   flutter_dotenv: ^5.1.0
 
+dependency_overrides:
+  jni_flutter: 1.0.0
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
   flutter_launcher_icons: ^0.14.3
+  sqflite_common_ffi: ^2.4.0
 
 flutter:
   uses-material-design: true

@@ -23,7 +23,7 @@ class DatabaseHelper {
 
     return await openDatabase(
       path,
-      version: 4,
+      version: 8,
       onConfigure: (db) async {
         await db.execute('PRAGMA journal_mode=WAL;');
       },
@@ -61,9 +61,69 @@ class DatabaseHelper {
     if (oldVersion < 4) {
       await _createSyncTables(db);
     }
+    if (oldVersion < 5) {
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS sync_idempotency_registry (
+          idempotency_key TEXT PRIMARY KEY,
+          executed_at INTEGER NOT NULL
+        )
+      ''');
+
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS sync_rollback_snapshots (
+          mutation_id TEXT PRIMARY KEY,
+          entity_id TEXT NOT NULL,
+          entity_type TEXT NOT NULL,
+          snapshot_payload TEXT NOT NULL,
+          captured_at INTEGER NOT NULL
+        )
+      ''');
+    }
+    if (oldVersion < 6) {
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS sync_entity_locks (
+          entity_id TEXT PRIMARY KEY,
+          holder_mutation_id TEXT NOT NULL,
+          expires_at INTEGER NOT NULL,
+          reentrant_count INTEGER NOT NULL DEFAULT 1
+        )
+      ''');
+      await db.execute('ALTER TABLE sync_queue ADD COLUMN leased_by TEXT');
+      await db.execute('ALTER TABLE sync_queue ADD COLUMN lease_expires_at INTEGER');
+    }
+    if (oldVersion < 7) {
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS sync_replay_telemetry (
+          id TEXT PRIMARY KEY,
+          event_type TEXT NOT NULL,
+          mutation_id TEXT,
+          details TEXT NOT NULL,
+          recorded_at INTEGER NOT NULL
+        )
+      ''');
+    }
+    if (oldVersion < 8) {
+      await db.execute('ALTER TABLE resumable_uploads ADD COLUMN retry_count INTEGER NOT NULL DEFAULT 0');
+      await db.execute('ALTER TABLE resumable_uploads ADD COLUMN next_retry_at INTEGER NOT NULL DEFAULT 0');
+      await db.execute('ALTER TABLE resumable_uploads ADD COLUMN leased_by TEXT');
+      await db.execute('ALTER TABLE resumable_uploads ADD COLUMN lease_expires_at INTEGER');
+      await db.execute('ALTER TABLE resumable_uploads ADD COLUMN idempotency_key TEXT');
+      await db.execute('ALTER TABLE resumable_uploads ADD COLUMN file_hash TEXT');
+      await db.execute('ALTER TABLE resumable_uploads ADD COLUMN error_code TEXT');
+      await db.execute('ALTER TABLE resumable_uploads ADD COLUMN error_message TEXT');
+    }
   }
 
   Future<void> _createSyncTables(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS sync_entity_locks (
+        entity_id TEXT PRIMARY KEY,
+        holder_mutation_id TEXT NOT NULL,
+        expires_at INTEGER NOT NULL,
+        reentrant_count INTEGER NOT NULL DEFAULT 1
+      )
+    ''');
+
     await db.execute('''
       CREATE TABLE IF NOT EXISTS sync_lock (
         id INTEGER PRIMARY KEY CHECK (id = 1),
@@ -86,6 +146,8 @@ class DatabaseHelper {
         updated_at INTEGER NOT NULL,
         retry_count INTEGER NOT NULL DEFAULT 0,
         next_retry_at INTEGER NOT NULL DEFAULT 0,
+        leased_by TEXT,
+        lease_expires_at INTEGER,
         dependency_id TEXT,
         FOREIGN KEY (dependency_id) REFERENCES sync_queue(id) ON DELETE SET NULL
       )
@@ -111,7 +173,15 @@ class DatabaseHelper {
         upload_url TEXT,
         chunk_size INTEGER NOT NULL DEFAULT 1048576,
         status TEXT NOT NULL,
-        updated_at INTEGER NOT NULL
+        updated_at INTEGER NOT NULL,
+        retry_count INTEGER NOT NULL DEFAULT 0,
+        next_retry_at INTEGER NOT NULL DEFAULT 0,
+        leased_by TEXT,
+        lease_expires_at INTEGER,
+        idempotency_key TEXT,
+        file_hash TEXT,
+        error_code TEXT,
+        error_message TEXT
       )
     ''');
 
@@ -126,6 +196,33 @@ class DatabaseHelper {
         error_message TEXT NOT NULL,
         stack_trace TEXT,
         failed_at INTEGER NOT NULL
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS sync_idempotency_registry (
+        idempotency_key TEXT PRIMARY KEY,
+        executed_at INTEGER NOT NULL
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS sync_rollback_snapshots (
+        mutation_id TEXT PRIMARY KEY,
+        entity_id TEXT NOT NULL,
+        entity_type TEXT NOT NULL,
+        snapshot_payload TEXT NOT NULL,
+        captured_at INTEGER NOT NULL
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS sync_replay_telemetry (
+        id TEXT PRIMARY KEY,
+        event_type TEXT NOT NULL,
+        mutation_id TEXT,
+        details TEXT NOT NULL,
+        recorded_at INTEGER NOT NULL
       )
     ''');
   }
@@ -225,5 +322,14 @@ class DatabaseHelper {
       "SELECT COUNT(*) as count FROM offline_media_queue WHERE status = 'pending'",
     );
     return Sqflite.firstIntValue(result) ?? 0;
+  }
+
+  /// Close the database and reset the singleton instance.
+  /// Used for simulating app crashes and process restarts in chaos testing.
+  Future<void> close() async {
+    if (_database != null) {
+      await _database!.close();
+      _database = null;
+    }
   }
 }
